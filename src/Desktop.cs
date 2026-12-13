@@ -1,0 +1,172 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using System.Collections.Generic;
+
+namespace Andows {
+    internal class Entry {
+        public string Id, Label, Hash, Shortcut;
+        public bool Landscape, Game, Large;
+        public string Folder { get {return Path.Combine(Engine.Data,"apps",Id);} }
+        public string Ico { get {return Path.Combine(Folder,"app.ico");} }
+        public string Png { get {return Path.Combine(Folder,"app.png");} }
+        public string FileName {get {return Path.Combine(Folder,"info.txt");}}
+        public Entry(string id) {
+            if(!Apk.Valid(id)) throw new Exception("应用标识无效。");
+            Id=id; Label=id;
+            if(File.Exists(FileName)){
+                var values=File.ReadAllLines(FileName);
+                if(values.Length>=3) { Label=values[0]; Hash=values[1]; Shortcut=values[2]; }
+                if(values.Length>=5) { Landscape=values[3]=="landscape"; Game=values[4]=="game"; }
+                Large=values.Length>=6 && values[5]=="large";
+            }
+        }
+        public static IEnumerable<Entry> All() {
+            string dir=Path.Combine(Engine.Data,"apps");
+            Directory.CreateDirectory(dir);
+            return Directory.GetDirectories(dir).Select(Path.GetFileName).Where(Apk.Valid).Select(id=>new Entry(id))
+                .Where(x=>!String.IsNullOrEmpty(x.Hash)).OrderByDescending(x=>File.GetLastWriteTimeUtc(x.FileName));
+        }
+        public void Save(){
+            Directory.CreateDirectory(Folder);
+            File.WriteAllLines(FileName,new[]{Label,Hash,Shortcut,Landscape?"landscape":"auto",Game?"game":"app",Large?"large":"default"});
+        }
+        public void SetMeta(string info) {
+            Directory.CreateDirectory(Folder);
+            foreach(var line in info.Split('\n')){
+                if(line.StartsWith("ORIENTATION=")){
+                    Landscape=Regex.IsMatch(line.Trim(),@"^ORIENTATION=(0|6|8|11)$");
+                }
+                if(line.StartsWith("GAME="))Game=line.Trim()=="GAME=true";
+                if(line.StartsWith("NAME=")) {
+                    string name=Encoding.UTF8.GetString(Convert.FromBase64String(line.Substring(5)));
+                    name=Regex.Replace(name,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>""/\\:|?*]","").Trim(' ','.');
+                    if(name.Length>0)Label=name.Substring(0,Math.Min(name.Length,56));
+                }
+                if(line.StartsWith("ICON=")){
+                    var bytes=Convert.FromBase64String(line.Substring(5));
+                    File.WriteAllBytes(Png,bytes);
+                    using(var w=new BinaryWriter(File.Create(Ico))) {
+                        w.Write(new byte[]{0,0,1,0,1,0,128,128,0,0,1,0,32,0});
+                        w.Write(bytes.Length);w.Write(22);w.Write(bytes);
+                    }
+                }
+            }
+        }
+        public void Link() {
+            if(Desktop.Owns(Shortcut,Id)){Taskbar.Stamp(this);return;}
+            string name=Label;
+            if(Regex.IsMatch(name,@"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)",RegexOptions.IgnoreCase)) name="Andows "+name;
+            Shortcut=Desktop.Link(name,"--open "+Id,File.Exists(Ico)?Ico:Desktop.Exe);
+            Save();
+            Taskbar.Stamp(this);
+        }
+        public void Forget(){
+            if(Desktop.Owns(Shortcut,Id)) File.Delete(Shortcut);
+            File.Delete(FileName);File.Delete(Ico);File.Delete(Png);
+            File.Delete(Path.Combine(Folder,"window.pid"));
+            File.Delete(Path.Combine(Folder,"pending.dex"));
+            File.Delete(Path.Combine(Folder,"last-anr"));
+            File.Delete(Path.Combine(Folder,"first-window.pending"));
+            File.Delete(Path.Combine(Folder,"scrcpy.png"));
+            File.Delete(Path.Combine(Folder,"disconnected.png"));
+            if(!Directory.EnumerateFileSystemEntries(Folder).Any()) Directory.Delete(Folder);
+        }
+    }
+    internal static partial class Desktop {
+        public static readonly string Exe=typeof(Desktop).Assembly.Location;
+        const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+        static string StartupCommand {get{return "\""+Exe+"\" --startup";}}
+        public static bool AutoStart {
+            get {
+                using(var run=Registry.CurrentUser.OpenSubKey(RunKey))
+                    return run!=null&&String.Equals(run.GetValue("Andows") as string,StartupCommand,StringComparison.OrdinalIgnoreCase);
+            }
+            set {
+                using(var run=Registry.CurrentUser.CreateSubKey(RunKey)){
+                    if(value)run.SetValue("Andows",StartupCommand,RegistryValueKind.String);
+                    else if(String.Equals(run.GetValue("Andows") as string,StartupCommand,StringComparison.OrdinalIgnoreCase))
+                        run.DeleteValue("Andows",false);
+                }
+            }
+        }
+        static readonly string Home=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        const string Classes=@"Software\Classes\", Key="Andows.Apk", State=@"Software\Andows";
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int id,uint flags,IntPtr a,IntPtr b);
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr h,string file,uint type,int w,int height,uint flags);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr wp,IntPtr lp,uint flags,uint ms,out IntPtr result);
+        public static void Icon(IntPtr h,string file) {
+            if(!File.Exists(file))return;
+            IntPtr icon=LoadImage(IntPtr.Zero,file,1,0,0,16),r;
+            if(icon==IntPtr.Zero)return;
+            for(int i=0;i<2;i++)SendMessageTimeout(h,0x80,(IntPtr)i,icon,2,500,out r);
+        }
+        static dynamic Shortcut(string path) {
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            return shell.CreateShortcut(path);
+        }
+        public static bool Owns(string path,string id) {
+            try {
+                if(string.IsNullOrEmpty(path)||!String.Equals(Path.GetDirectoryName(path),Home,StringComparison.OrdinalIgnoreCase)||
+                   !path.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)||!File.Exists(path))return false;
+                return Taskbar.Matches(path,"--open "+id);
+            }catch{return false;}
+        }
+        public static string Link(string name,string args,string icon) {
+            for(int i=0;i<100;i++){
+                string path=Path.Combine(Home,name+(i==0?"":" (Andows "+i+")")+".lnk");
+                if(File.Exists(path)) {
+                    try{
+                        if(Taskbar.Matches(path,args))return path;
+                    }catch{}
+                    continue;
+                }
+                dynamic link=Shortcut(path);
+                link.TargetPath=Exe;link.Arguments=args;link.WorkingDirectory=Path.GetDirectoryName(Exe);
+                link.IconLocation=icon+",0";link.Description="Andows · "+name;
+                link.Save();return path;
+            }
+            throw new Exception("无法创建桌面快捷方式。");
+        }
+        public static bool Associated {
+            get {return (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+Classes+".apk","","")==Key;}
+        }
+        [DllImport("Shlwapi.dll",CharSet=CharSet.Unicode)]
+        static extern int AssocQueryString(uint flags,uint type,string association,string extra,StringBuilder result,ref int size);
+        public static bool IsDefault {
+            get {
+                int size=4096;
+                var path=new StringBuilder(size);
+                return AssocQueryString(0,2,".apk","open",path,ref size)==0 &&
+                    string.Equals(path.ToString(),Exe,StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        public static void Associate(bool enable) {
+            using(var ext=Registry.CurrentUser.CreateSubKey(Classes+".apk"))
+            using(var state=Registry.CurrentUser.CreateSubKey(State)) {
+                if(enable) {
+                    using(var prog=Registry.CurrentUser.CreateSubKey(Classes+Key)){
+                        prog.SetValue("","安卓应用安装包");
+                        using(var cmd=prog.CreateSubKey(@"shell\open\command"))cmd.SetValue("","\""+Exe+"\" \"%1\"");
+                        using(var ico=prog.CreateSubKey("DefaultIcon"))ico.SetValue("","\""+Exe+"\",0");
+                    }
+                    using(var open=ext.CreateSubKey("OpenWithProgids"))open.SetValue(Key,new byte[0],RegistryValueKind.None);
+                    if(!Associated)state.SetValue("PreviousHandler",ext.GetValue("",""));
+                    ext.SetValue("",Key);
+                } else if(Associated) {
+                    string prev=state.GetValue("PreviousHandler","") as string;
+                    if(String.IsNullOrEmpty(prev))ext.DeleteValue("",false);else ext.SetValue("",prev);
+                    state.DeleteValue("PreviousHandler",false);
+                }
+            }
+            SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);
+        }
+    }
+}
