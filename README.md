@@ -8,7 +8,8 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-50655E?style=flat-square"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/Chiyang001/Andows/releases/latest"><strong>下载 Windows 离线安装包</strong></a>
+  <a href="https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe"><strong>下载离线版</strong></a>
+  &nbsp; · &nbsp; <a href="https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe"><strong>下载轻量版</strong></a>
   &nbsp; · &nbsp; <a href="#快速开始">快速开始</a>
   &nbsp; · &nbsp; <a href="#从源码构建">从源码构建</a>
   &nbsp; · &nbsp; <a href="https://github.com/Chiyang001/Andows/issues">反馈问题</a>
@@ -20,10 +21,17 @@ Andows 把安卓应用放进独立的 Windows 窗口。第一次打开 APK 时�
 
 ## 快速开始
 
-> **一个安装包，内含完整安卓环境。** 约 1.89 GiB，包含 Android 14 系统镜像、模拟器、ADB 和窗口组件。下载完成后即可断网安装、首次启动和打开本地 APK。应用自身的登录、播放等在线功能仍需网络。
+**两个版本任选其一。** 两者使用同一套 Android 14 环境，已安装的应用和数据可沿用。
+
+| Windows x64 安装包 | 大小 | 如何准备安卓环境 |
+| --- | ---: | --- |
+| [离线版 · Offline](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe) | 1.89 GiB | 内置系统镜像、模拟器、ADB 和窗口组件，下载后可断网安装并打开本地 APK。 |
+| [轻量版 · Online](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe) | 约 442 KiB | 仅安装主程序。已有完整环境可直接使用，首次缺少组件时经确认从 GitHub 和 Google 下载，合计约 1.89 GiB。 |
+
+轻量版支持分段续传和 SHA-256 校验。下载中断后，重新打开应用即可继续。如果无法访问下载源，可直接覆盖安装离线版。应用自身的登录、播放等在线功能仍需网络。
 
 1. **准备电脑。** 使用 x64 版 Windows 10 或 11，开启处理器虚拟化和「Windows 虚拟机监控程序平台」。首次准备请在系统盘预留至少 **13 GB**，大型游戏需要更多空间。
-2. **安装 Andows。** 从 [Releases](https://github.com/Chiyang001/Andows/releases/latest) 下载 [`Andows-Setup-0.1.0-x64-Offline.exe`](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe)，按中文向导安装。向导会在本机校验并解压运行组件。需要双击启动时，勾选「用 Andows 双击打开 APK」。
+2. **安装 Andows。** 下载上表任一安装包，按中文向导安装。需要双击启动时，勾选「用 Andows 双击打开 APK」。
 3. **打开第一个应用。** 双击来源可信的 APK，或将它拖到 Andows 窗口。首次打开会在本机创建虚拟设备并初始化简体中文环境，等待时间取决于电脑性能。
 4. **固定到任务栏。** 应用打开后，右键任务栏上的应用图标，选择「固定到任务栏」。在安卓窗口内，鼠标右键用于返回。
 
@@ -67,12 +75,13 @@ Set-Location Andows
 .\build.ps1 -Bridge
 ```
 
-上面的命令只生成主程序。如果电脑上已经装有 Andows 运行环境，可以直接运行 `bin\Andows.exe`。首次使用请通过完整离线包安装环境。
+上面的命令只生成主程序。如果电脑上已经装有 Andows 运行环境，可以直接运行 `bin\Andows.exe`。首次使用请通过以下任一安装包准备环境。
 
-使用 NSIS 3 构建中文离线安装包，输出目录为 `dist\`。打包机首次需要联网获取三个原始组件，后续复用 `.cache\` 下通过 SHA-256 校验的压缩包。构建脚本不会读取已安装应用和虚拟机的用户数据。公开分发前，请确认具备[第三方组件](THIRD-PARTY-NOTICES.md)的分发权限。如果编译器不在 PATH 或默认安装位置，通过 `-MakeNSIS` 指定 `makensis.exe` 的完整路径。
+使用 NSIS 3 构建中文安装包，输出目录为 `dist\`。构建离线版时会获取三个原始组件，后续复用 `.cache\` 下通过 SHA-256 校验的压缩包。轻量版跳过这一步，安装后按需调用 Windows 自带的 `curl.exe` 下载。构建脚本不会读取已安装应用和虚拟机的用户数据。公开分发前，请确认具备[第三方组件](THIRD-PARTY-NOTICES.md)的分发权限。如果编译器不在 PATH 或默认安装位置，通过 `-MakeNSIS` 指定 `makensis.exe` 的完整路径。
 
 ```powershell
-.\installer\build.ps1
+.\installer\build.ps1          # 离线版
+.\installer\build.ps1 -Online  # 轻量版
 ```
 
 <details>
@@ -86,7 +95,7 @@ Set-Location Andows
 .\tests\sharing.ps1
 ```
 
-这些脚本会生成测试 APK，检查应用元数据、窗口布局、启动恢复和目录同步。打包后可用 `.\tests\offline.ps1` 在独立虚拟设备中验证解压、首次引导和飞行模式下的 APK 安装与启动。连接运行中安卓环境的性能测试见 [tests/frames.ps1](tests/frames.ps1)。
+这些脚本会生成测试 APK，检查应用元数据、窗口布局、启动恢复和目录同步。打包后可用 `.\tests\offline.ps1` 在独立虚拟设备中验证解压、首次引导和飞行模式下的 APK 安装与启动。轻量版可用 `.\tests\online.ps1` 验证分段续传、解压及环境复用，添加 `-Full` 可从零下载全部组件。连接运行中安卓环境的性能测试见 [tests/frames.ps1](tests/frames.ps1)。
 
 </details>
 

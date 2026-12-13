@@ -6,11 +6,24 @@ ManifestDPIAware true
 !include "WinVer.nsh"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Andows"
 !define SITE "https://github.com/Chiyang001/Andows"
-!getdllversion "..\bin\Andows.exe" V
+!ifdef ONLINE
+!define APP "..\bin\online\Andows.exe"
+!define EDITION "在线"
+!define VARIANT "Online"
+!define PAYLOAD "轻量版仅安装主程序。首次打开 APK 时，经你确认后下载约 1.89 GiB 的 Android 14 运行组件。已有完整环境可直接复用。"
+!define MAIN_DESC "安装主程序与开始菜单入口。首次运行安卓应用时按需联网下载组件。"
+!else
+!define APP "..\bin\Andows.exe"
+!define EDITION "离线"
+!define VARIANT "Offline"
+!define PAYLOAD "已内置 Android 14 系统、模拟器和窗口组件，可全程离线安装。"
+!define MAIN_DESC "安装 Andows、安卓运行环境与开始菜单入口。已有的应用和数据会保留。"
+!endif
+!getdllversion "${APP}" V
 !define VER "${V1}.${V2}.${V3}"
 Name "Andows"
-Caption "Andows ${VER} 离线安装向导"
-OutFile "..\dist\Andows-Setup-${VER}-x64-Offline.exe"
+Caption "Andows ${VER} ${EDITION}安装向导"
+OutFile "..\dist\Andows-Setup-${VER}-x64-${VARIANT}.exe"
 InstallDir "$LOCALAPPDATA\Programs\Andows"
 InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
 SetCompressor lzma
@@ -32,7 +45,7 @@ VIAddVersionKey "LegalCopyright" "© 2026 炽阳001"
 !define MUI_HEADERIMAGE_UNBITMAP "..\dist\header.bmp"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "在 Windows 上打开安卓应用"
-!define MUI_WELCOMEPAGE_TEXT "Andows ${VER} 将仅为当前用户安装。$\r$\n$\r$\n已内置 Android 14 系统、模拟器和窗口组件，可全程离线安装。请在系统盘预留至少 13 GB 空间。$\r$\n$\r$\n需要 x64 Windows 10 或 11、处理器虚拟化及 Windows 虚拟机监控程序平台。安装向导不会更改系统功能。"
+!define MUI_WELCOMEPAGE_TEXT "Andows ${VER} 将仅为当前用户安装。$\r$\n$\r$\n${PAYLOAD}请在系统盘预留至少 13 GB 空间。$\r$\n$\r$\n需要 x64 Windows 10 或 11、处理器虚拟化及 Windows 虚拟机监控程序平台。安装向导不会更改系统功能。"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_TEXT_TOP "选择日常使用方式。开机静默启动可在 Andows 设置中开启。"
 !insertmacro MUI_PAGE_COMPONENTS
@@ -94,6 +107,7 @@ Section "Andows 主程序" Main
         free:
     ${EndIf}
     !insertmacro CheckClosed
+!ifndef ONLINE
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "..\bin\Andows.exe"
@@ -120,8 +134,9 @@ Section "Andows 主程序" Main
     Delete "$PLUGINSDIR\android.zip"
     Delete "$PLUGINSDIR\emulator.zip"
     Delete "$PLUGINSDIR\scrcpy.zip"
+!endif
     SetOutPath "$INSTDIR"
-    File "..\bin\Andows.exe"
+    File "${APP}"
     File /oname=Andows-LICENSE.txt "..\LICENSE"
     File "..\THIRD-PARTY-NOTICES.md"
     File "..\LICENSE-scrcpy.txt"
@@ -154,7 +169,7 @@ Section /o "用 Andows 双击打开 APK" Apk
     ${EndIf}
 SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-    !insertmacro MUI_DESCRIPTION_TEXT ${Main} "安装 Andows、安卓运行环境与开始菜单入口。已有的应用和数据会保留。"
+    !insertmacro MUI_DESCRIPTION_TEXT ${Main} "${MAIN_DESC}"
     !insertmacro MUI_DESCRIPTION_TEXT ${Desktop} "在桌面添加 Andows 入口。已有同名快捷方式时使用其他名称。"
     !insertmacro MUI_DESCRIPTION_TEXT ${Apk} "尝试将 APK 的打开方式改为 Andows。Windows 可能需要你手动确认。"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END

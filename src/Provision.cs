@@ -7,9 +7,13 @@ using System.Linq;
 using System.Threading;
 
 namespace Andows {
-    // The setup program supplies the three original archives. Neither setup nor
-    // first launch needs a network downloader or a pre-existing Android SDK.
-    internal static class Provision {
+    // Both editions validate and extract the same archives.
+    internal static partial class Provision {
+#if ONLINE
+        internal const string Missing="首次打开应用时需下载约 1.89 GiB 组件";
+#else
+        internal const string Missing="请运行离线安装包以准备安卓环境";
+#endif
         class Part {
             internal string Archive,Inner,Folder,Hash;
             internal string[] Required;
@@ -39,7 +43,7 @@ namespace Andows {
             using(var file=File.OpenRead(Path.Combine(archives,c.Archive))){
                 using(var sha=SHA256.Create()){
                     if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=c.Hash)
-                        throw new InvalidDataException("离线组件校验失败 "+c.Archive);
+                        throw new InvalidDataException("组件校验失败 "+c.Archive);
                 }
                 file.Position=0;
                 using(var zip=new ZipArchive(file,ZipArchiveMode.Read)){
@@ -91,7 +95,15 @@ namespace Andows {
             }catch(Exception ex){Engine.Log("离线安装失败 "+ex.Message);return 1;}
         }
         public static void Ensure(Action<string> status){
+#if ONLINE
+            if(!Ready){
+                if(Engine.Running)throw new IOException("请先关闭安卓环境，再重新准备组件。");
+                DownloadMissing(Engine.Data,status);
+                return;
+            }
+#else
             if(!Ready)throw new IOException("未找到完整的安卓环境，请重新运行 Andows 离线安装包。");
+#endif
             SupportFiles(Engine.Data,Engine.Root);
         }
     }

@@ -110,7 +110,7 @@ namespace Andows {
                 if(Find<TextBlock>("State").Text!="安卓环境已就绪")SetStatus("正在检查安卓连接");
                 RefreshConnection();
             }else{
-                SetStatus(Provision.Ready?"安卓环境已关闭，打开应用时启动":"请运行离线安装包以准备安卓环境");
+                SetStatus(Provision.Ready?"安卓环境已关闭，打开应用时启动":Provision.Missing);
                 Find<System.Windows.Shapes.Ellipse>("Dot").Fill=Color("#8D9F97");
             }
             bool associated=Desktop.IsDefault;
@@ -120,8 +120,7 @@ namespace Andows {
         }
         static async void Start(string action,string arg=""){
             if(busy)return;
-            if(!Provision.Ready && action!="stop"){
-                MessageBox.Show("未找到完整的安卓环境，请重新运行 Andows 离线安装包。","Andows",MessageBoxButton.OK,MessageBoxImage.Warning);
+            if(!Provision.Ready && action!="stop" && !ConfirmEnvironment()){
                 if(standalone)window.Close();return;
             }
             busy=true;
@@ -138,6 +137,14 @@ namespace Andows {
                     Refresh();
                 }
             }
+        }
+        static bool ConfirmEnvironment(){
+#if ONLINE
+            return MessageBox.Show("首次使用需从 GitHub 和 Google 下载约 1.89 GiB 的 Android 14 运行组件。下载中断后可续传。请在系统盘预留至少 13 GB 空间。\n\n现在开始下载吗？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes;
+#else
+            MessageBox.Show("未找到完整的安卓环境，请重新运行 Andows 离线安装包。","Andows",MessageBoxButton.OK,MessageBoxImage.Warning);
+            return false;
+#endif
         }
         static void Add(ContextMenu menu,string text,Action action){
             var opt=new MenuItem{Header=text,Padding=new Thickness(8,6,15,6)};
