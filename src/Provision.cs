@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using System.Linq;
 using System.Threading;
 
@@ -36,6 +37,38 @@ namespace Andows {
                 "system.img","vendor.img","userdata.img","ramdisk.img","kernel-ranchu","source.properties")
         };
         public static bool Ready {get{return Components.All(c=>c.Valid(Engine.Root));}}
+        // The SHA-256-pinned Android 34 r14 ZIP has three ZIP64 fields for
+        // system.img, even though the legacy offset is also present. Framework
+        // 4.8 ignores that extra field and reports both sizes as 0xffffffff.
+        // Use its verified local DEFLATE record only for this exact archive.
+        static void ExtractSystemImage(FileStream file,ZipArchiveEntry entry,Stream output){
+            const long localHeader=19671095, imageSize=4306501632L;
+            const string digest="156534AA2C707EDFB57026F7B573A561E513433D7643D9CE3230AE6D65804C7A";
+            file.Position=localHeader;
+            using(var reader=new BinaryReader(file,Encoding.UTF8,true)){
+                if(reader.ReadUInt32()!=0x04034b50)throw new InvalidDataException("系统镜像文件头不匹配");
+                reader.ReadUInt16(); // version
+                if(reader.ReadUInt16()!=8 || reader.ReadUInt16()!=8)throw new InvalidDataException("系统镜像压缩方式不匹配");
+                file.Position+=16; // timestamp, CRC, sizes (provided by data descriptor)
+                int nameSize=reader.ReadUInt16(), extraSize=reader.ReadUInt16();
+                if(Encoding.UTF8.GetString(reader.ReadBytes(nameSize))!=entry.FullName)
+                    throw new InvalidDataException("系统镜像文件名不匹配");
+                file.Position+=extraSize;
+            }
+            using(var source=new DeflateStream(file,CompressionMode.Decompress,true))
+            using(var sha=SHA256.Create()){
+                var buffer=new byte[256*1024];
+                int n;
+                while((n=source.Read(buffer,0,buffer.Length))>0){
+                    if(output.Position+n>imageSize)throw new InvalidDataException("系统镜像超出预期大小");
+                    sha.TransformBlock(buffer,0,n,null,0);
+                    output.Write(buffer,0,n);
+                }
+                sha.TransformFinalBlock(buffer,0,0);
+                if(output.Position!=imageSize || BitConverter.ToString(sha.Hash).Replace("-","")!=digest)
+                    throw new InvalidDataException("系统镜像内容校验失败");
+            }
+        }
         static void Extract(Part c,string archives,string root){
             if(c.Valid(root))return;
             string folder=Path.GetFullPath(Path.Combine(root,c.Folder));
@@ -54,7 +87,22 @@ namespace Andows {
                         string dest=Path.GetFullPath(Path.Combine(folder,f.FullName.Substring(c.Inner.Length)));
                         if(!dest.StartsWith(folder+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        f.ExtractToFile(dest,true);
+                        string temp=dest+".andows-part";
+                        try{
+                            using(var output=File.Create(temp)){
+                                if(c.Archive=="android.zip" && f.FullName=="x86_64/system.img" &&
+                                   f.Length==uint.MaxValue && f.CompressedLength==uint.MaxValue)
+                                    ExtractSystemImage(file,f,output);
+                                else{
+                                    using(var source=f.Open())source.CopyTo(output);
+                                    if(output.Length!=f.Length)throw new InvalidDataException("解压后大小不匹配");
+                                }
+                            }
+                            File.Delete(dest);
+                            File.Move(temp,dest);
+                        }catch(InvalidDataException e){
+                            throw new InvalidDataException(c.Archive+" / "+f.FullName+" 解压失败："+e.Message,e);
+                        }finally{File.Delete(temp);}
                     }
                 }
             }
@@ -92,7 +140,7 @@ namespace Andows {
                     }finally{operation.ReleaseMutex();}
                 }
                 return 0;
-            }catch(Exception ex){Engine.Log("离线安装失败 "+ex.Message);return 1;}
+            }catch(Exception ex){Engine.Log("离线安装失败 "+ex);return 1;}
         }
         public static void Ensure(Action<string> status){
 #if ONLINE

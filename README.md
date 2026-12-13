@@ -26,7 +26,7 @@ Andows 把安卓应用放进独立的 Windows 窗口。第一次打开 APK 时�
 | Windows x64 安装包 | 大小 | 如何准备安卓环境 |
 | --- | ---: | --- |
 | [离线版 · Offline](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe) | 1.89 GiB | 内置系统镜像、模拟器、ADB 和窗口组件，下载后可断网安装并打开本地 APK。 |
-| [轻量版 · Online](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe) | 约 442 KiB | 仅安装主程序。已有完整环境可直接使用，首次缺少组件时经确认从 GitHub 和 Google 下载，合计约 1.89 GiB。 |
+| [轻量版 · Online](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe) | 约 443 KiB | 仅安装主程序。已有完整环境可直接使用，首次缺少组件时经确认从 GitHub 和 Google 下载，合计约 1.89 GiB。 |
 
 轻量版支持分段续传和 SHA-256 校验。下载中断后，重新打开应用即可继续。如果无法访问下载源，可直接覆盖安装离线版。应用自身的登录、播放等在线功能仍需网络。
 

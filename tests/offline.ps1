@@ -3,8 +3,6 @@ param([string]$App='bin\Andows.exe',[int]$Port=5592)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $apk=(Resolve-Path '.cache\测试 应用1.apk').Path
-$assembly=[Reflection.Assembly]::LoadFile((Resolve-Path $App).Path)
-$install=$assembly.GetType('Andows.Provision').GetMethod('Install',[Reflection.BindingFlags]'NonPublic,Static')
 if($Port -lt 5554 -or $Port -gt 5680 -or $Port%2 -or $Port -in 5582,5586){throw 'Invalid test port'}
 if([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port | Where-Object {$_ -in $Port,($Port+1)}){throw 'Busy port'}
 $id='AndowsTest'+[Guid]::NewGuid().ToString('N').Substring(0,12)
@@ -18,7 +16,9 @@ $envNames='ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME','ANDROID_SERIAL',
 $previous=@{}
 foreach($name in $envNames){$previous[$name]=[Environment]::GetEnvironmentVariable($name);Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue}
 try {
-    $install.Invoke($null,@([string](Resolve-Path .cache).Path,[string]$dest))
+    # Exercise the same ZIP reader as the installed application, even from pwsh 7.
+    & "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "$PSScriptRoot\framework-install.ps1" -App $App -Destination $dest
+    if($LASTEXITCODE){throw 'Framework extraction failed'}
     'Verified and extracted offline archives'
     $env:ANDROID_HOME=$env:ANDROID_SDK_ROOT=$root
     $env:ANDROID_AVD_HOME="$dest\avd"
