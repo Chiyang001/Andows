@@ -40,7 +40,7 @@ namespace Andows {
             // The bundled x86_64 engine clamps requests above six to six.
             return Math.Min(6,Math.Max(2,threads-1));
         }
-        static string HardwareArgs(){
+        static string HardwareArgs(bool compatible){
             var m=new MemoryStatus{Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
             int cores=CoreBudget(Environment.ProcessorCount), ram=3072;
             if(GlobalMemoryStatusEx(ref m)){
@@ -48,7 +48,8 @@ namespace Andows {
                 Log(Profile+" 主机 "+Environment.ProcessorCount+" 线程，内存 "+total+" MiB，可用 "+free+" MiB，可提交 "+commit+" MiB");
                 ram=RamBudget(total,free,commit);
             }
-            Log(Profile+" 安卓配置 "+cores+" 核 "+ram+" MiB，主机 GPU 加速");
+            if(compatible){ram=Math.Min(3072,ram);cores=Math.Min(4,cores);}
+            Log(Profile+" 安卓配置 "+cores+" 核 "+ram+" MiB");
             return " -cores "+cores+" -memory "+ram;
         }
         // Match density to the render size so Android keeps a 400 x 720 dp viewport.

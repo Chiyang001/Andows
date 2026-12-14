@@ -1,10 +1,12 @@
 # Build machine only. The published installer never runs this script.
+param([switch]$Win7)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $cache=Join-Path $root '.cache'
 New-Item -ItemType Directory -Force $cache | Out-Null
 $source=Get-Content -Raw -LiteralPath "$root\src\Provision.cs"
-foreach($line in (Get-Content -LiteralPath "$PSScriptRoot\archives.txt")){
+$list=if($Win7){'archives-win7.txt'}else{'archives.txt'}
+foreach($line in (Get-Content -LiteralPath "$PSScriptRoot\$list")){
     $archive,$size,$url=$line.Split(' ')
     $path=Join-Path $cache $archive
     $pattern='new Part\("'+[regex]::Escape($archive)+'",[^\r\n]*?"([A-F0-9]{64})"'

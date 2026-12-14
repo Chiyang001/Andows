@@ -41,7 +41,11 @@ namespace Andows {
             window.StateChanged+=delegate{
                 bool max=window.WindowState==WindowState.Maximized;
                 var b=Find<Button>("Max");
+#if WIN7
+                b.Content=max?"❐":"□";
+#else
                 b.Content=max?"\uE923":"\uE922";
+#endif
                 b.ToolTip=max?"还原":"最大化";
                 System.Windows.Automation.AutomationProperties.SetName(b,b.ToolTip.ToString());
                 Find<Grid>("Layout").Margin=new Thickness(max?8:0);

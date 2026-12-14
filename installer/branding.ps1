@@ -18,7 +18,8 @@ function Write-Visual([string]$file,[int]$width,[int]$height,[scriptblock]$draw)
 function New-Ink([string]$hex){
     [Windows.Media.BrushConverter]::new().ConvertFromString($hex)
 }
-$icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]"$root\bin\Andows.ico")
+# Load eagerly so a following edition can rebuild the ICO in the same PowerShell session.
+$icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]"$root\bin\Andows.ico",[Windows.Media.Imaging.BitmapCreateOptions]::IgnoreImageCache,[Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
 if($Readme){
     Write-Visual "$root\docs\andows.png" 256 256 {
         $ctx.DrawImage($icon,[Windows.Rect]::new(0,0,256,256))

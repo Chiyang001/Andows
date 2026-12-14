@@ -6,6 +6,17 @@ ManifestDPIAware true
 !include "WinVer.nsh"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Andows"
 !define SITE "https://github.com/Chiyang001/Andows"
+!ifdef LEGACY
+!define APP "..\bin\win7\Andows.exe"
+!define EDITION "Win7 兼容版离线"
+!define VARIANT "Win7-Offline"
+!define PAYLOAD "内置 Android 13 和兼容引擎。请预留至少 20 GB 空间。"
+!define MAIN_DESC "安装 Andows、安卓运行环境与开始菜单入口。已有的应用和数据会保留。"
+!define REQUIREMENTS "需要 Windows 7 SP1 x64、.NET Framework 4.8、通用 CRT 和处理器虚拟化。请预先安装 Google AEHD 1.7 或适用的 Intel HAXM。安装程序不安装驱动。"
+!define DATA_DIR "AndowsWin7"
+!else
+!define REQUIREMENTS "请预留至少 16 GB 空间。需要 x64 Windows 10 或 11、处理器虚拟化及 Windows 虚拟机监控程序平台。安装向导不会更改系统功能。"
+!define DATA_DIR "Andows"
 !ifdef ONLINE
 !define APP "..\bin\online\Andows.exe"
 !define EDITION "在线"
@@ -18,6 +29,7 @@ ManifestDPIAware true
 !define VARIANT "Offline"
 !define PAYLOAD "已内置 Android 14 系统、模拟器和窗口组件，可全程离线安装。"
 !define MAIN_DESC "安装 Andows、安卓运行环境与开始菜单入口。已有的应用和数据会保留。"
+!endif
 !endif
 !getdllversion "${APP}" V
 !define VER "${V1}.${V2}.${V3}"
@@ -45,11 +57,11 @@ VIAddVersionKey "LegalCopyright" "© 2026 炽阳001"
 !define MUI_HEADERIMAGE_UNBITMAP "..\dist\header.bmp"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "在 Windows 上打开安卓应用"
-!define MUI_WELCOMEPAGE_TEXT "Andows ${VER} 将仅为当前用户安装。$\r$\n$\r$\n${PAYLOAD}请在系统盘预留至少 13 GB 空间。$\r$\n$\r$\n需要 x64 Windows 10 或 11、处理器虚拟化及 Windows 虚拟机监控程序平台。安装向导不会更改系统功能。"
+!define MUI_WELCOMEPAGE_TEXT "Andows ${VER} 将仅为当前用户安装。$\r$\n$\r$\n${PAYLOAD}$\r$\n$\r$\n${REQUIREMENTS}"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_TEXT_TOP "选择日常使用方式。开机静默启动可在 Andows 设置中开启。"
 !insertmacro MUI_PAGE_COMPONENTS
-!define MUI_DIRECTORYPAGE_TEXT_TOP "选择 Andows 程序目录。安卓环境和应用数据将单独保存在 $LOCALAPPDATA\Andows 中。"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "选择 Andows 程序目录。安卓环境和应用数据将单独保存在 $LOCALAPPDATA\${DATA_DIR} 中。"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Andows 已安装"
@@ -65,11 +77,28 @@ VIAddVersionKey "LegalCopyright" "© 2026 炽阳001"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
 Function .onInit
+!ifdef LEGACY
+    ${IfNot} ${RunningX64}
+    ${OrIfNot} ${IsWin7}
+    ${OrIfNot} ${AtLeastServicePack} 1
+        MessageBox MB_OK|MB_ICONSTOP "此兼容版专用于 Windows 7 SP1 x64。Windows 10/11 请使用普通版。" /SD IDOK
+        Abort
+    ${EndIf}
+    ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
+    ${If} $0 < 528040
+        MessageBox MB_OK|MB_ICONSTOP "请先安装 Microsoft .NET Framework 4.8，然后重新运行安装程序。" /SD IDOK
+        Abort
+    ${EndIf}
+    IfFileExists "$SYSDIR\ucrtbase.dll" +3
+        MessageBox MB_OK|MB_ICONSTOP "请先安装 Windows 7 通用 C 运行库更新 KB2999226，然后重试。" /SD IDOK
+        Abort
+!else
     ${IfNot} ${RunningX64}
     ${OrIfNot} ${AtLeastWin10}
         MessageBox MB_OK|MB_ICONSTOP "Andows 需要 x64 Windows 10 或 Windows 11。" /SD IDOK
         Abort
     ${EndIf}
+!endif
 FunctionEnd
 
 !macro CheckClosed
@@ -110,13 +139,20 @@ Section "Andows 主程序" Main
 !ifndef ONLINE
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
-    File "..\bin\Andows.exe"
+    File "${APP}"
     SetCompress off
     DetailPrint "正在释放窗口组件和安卓模拟器…"
     File "..\.cache\scrcpy.zip"
+!ifdef LEGACY
+    File "..\.cache\adb-win7.zip"
+    File "..\.cache\emulator-win7.zip"
+    DetailPrint "正在释放 Android 13 系统镜像…"
+    File "..\.cache\android33r15.zip"
+!else
     File "..\.cache\emulator.zip"
     DetailPrint "正在释放 Android 14 系统镜像…"
     File "..\.cache\android.zip"
+!endif
     SetCompress auto
     DetailPrint "正在校验并解压安卓环境，请稍候…"
     ClearErrors
@@ -128,11 +164,17 @@ Section "Andows 主程序" Main
     MessageBox MB_ICONSTOP|MB_OK "请先在 Andows 设置中关闭安卓环境，再重新安装。" /SD IDOK
     Abort
     failed:
-    MessageBox MB_ICONSTOP|MB_OK "无法安装离线组件。请确认系统盘空间充足、安装包完整，并查看 $LOCALAPPDATA\Andows\Andows.log。" /SD IDOK
+    MessageBox MB_ICONSTOP|MB_OK "无法安装离线组件。请确认系统盘空间充足、安装包完整，并查看 $LOCALAPPDATA\${DATA_DIR}\Andows.log。" /SD IDOK
     Abort
     ready:
+!ifdef LEGACY
+    Delete "$PLUGINSDIR\android33r15.zip"
+    Delete "$PLUGINSDIR\emulator-win7.zip"
+    Delete "$PLUGINSDIR\adb-win7.zip"
+!else
     Delete "$PLUGINSDIR\android.zip"
     Delete "$PLUGINSDIR\emulator.zip"
+!endif
     Delete "$PLUGINSDIR\scrcpy.zip"
 !endif
     SetOutPath "$INSTDIR"

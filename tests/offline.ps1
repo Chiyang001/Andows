@@ -24,14 +24,18 @@ try {
     $env:ANDROID_AVD_HOME="$dest\avd"
     $dir="$dest\avd\$id.avd"
     New-Item -ItemType Directory -Force $dir|Out-Null
-    [IO.File]::WriteAllText("$dir\config.ini",[IO.File]::ReadAllText("$dest\config.ini").Replace('=Andows',"=$id"))
-    [IO.File]::WriteAllText("$dest\avd\$id.ini","avd.ini.encoding=UTF-8`npath=$dir`ntarget=android-34`n")
+    $legacy=Test-Path "$root\system-images\android-33"
+    $api=if($legacy){'33'}else{'34'}
+    $graphics=if($legacy){'-gpu swiftshader_indirect -feature -Vulkan'}else{'-no-metrics -gpu host'}
+    $bios=if($legacy){'-sysdir ../system-images/android-33/google_apis/x86_64 -qemu -L lib/pc-bios'}else{''}
+    [IO.File]::WriteAllText("$dir\config.ini",[IO.File]::ReadAllText("$dest\config.ini").Replace('=Andows',"=$id").Replace('android-34',"android-$api").Replace('48G','10G'))
+    [IO.File]::WriteAllText("$dest\avd\$id.ini","avd.ini.encoding=UTF-8`npath=$dir`ntarget=android-$api`n")
     & $adb start-server
     if($LASTEXITCODE){throw 'ADB unavailable'}
     $start=[Diagnostics.Stopwatch]::StartNew()
-    $vm=Start-Process "$root\emulator\emulator.exe" -WindowStyle Hidden -ArgumentList "-avd $id -port $Port -no-window -no-boot-anim -no-metrics -gpu host -no-snapshot -memory 4096 -cores 6 -no-audio -dns-server 127.0.0.1" -PassThru -RedirectStandardOutput '.cache\offline-test.log' -RedirectStandardError '.cache\offline-test.err'
+    $vm=Start-Process "$root\emulator\emulator.exe" -WorkingDirectory "$root\emulator" -WindowStyle Hidden -ArgumentList "-avd $id -port $Port -no-window -no-boot-anim $graphics -no-snapshot -memory 3072 -cores 4 -no-audio -dns-server 127.0.0.1 $bios" -PassThru -RedirectStandardOutput '.cache\offline-test.log' -RedirectStandardError '.cache\offline-test.err'
     $ready=$false
-    for($i=0;$i -lt 180;$i++){
+    for($i=0;$i -lt 300;$i++){
         Start-Sleep -Seconds 1
         if($vm.HasExited){throw "Emulator exit $($vm.ExitCode)"}
         if(!((& $adb devices) -match "^$serial\s+device")){continue}

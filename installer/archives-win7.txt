@@ -1,0 +1,4 @@
+scrcpy.zip 11573911 https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-win64-v5.1.zip
+adb-win7.zip 5642796 https://dl.google.com/android/repository/platform-tools_r33.0.3-windows.zip
+emulator-win7.zip 333000964 https://dl.google.com/android/repository/emulator-windows_x64-9536276.zip
+android33r15.zip 1545118291 https://dl.google.com/android/repository/sys-img/google_apis/x86_64-33_r15.zip

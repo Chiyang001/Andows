@@ -12,7 +12,8 @@
     </DockPanel>
     <StackPanel Grid.Row="1" Margin="23,4,23,0">
       <TextBlock Name="Progress" Text="正在准备" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="#24443C"/>
-      <ProgressBar Height="4" Foreground="#0E8568" Background="#D8ECE5" BorderThickness="0" Margin="0,16,0,0" IsIndeterminate="True"/>
+      <TextBlock Name="TransferStats" FontSize="12" Foreground="#206754" Visibility="Collapsed" Margin="0,7,0,0"/>
+      <ProgressBar Name="TransferBar" Height="5" Foreground="#0E8568" Background="#D8ECE5" BorderThickness="0" Margin="0,13,0,0" IsIndeterminate="True" AutomationProperties.Name="任务进度"/>
     </StackPanel>
   </Grid>
 </Window>

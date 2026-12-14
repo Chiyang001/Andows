@@ -18,8 +18,10 @@ namespace Andows {
                 using(process)try{
                     var priority=idle?ProcessPriorityClass.BelowNormal:ProcessPriorityClass.AboveNormal;
                     if(process.PriorityClass!=priority)process.PriorityClass=priority;
+#if !WIN7
                     var state=new PowerState{Version=1,ControlMask=1u,StateMask=idle?1u:0u};
                     SetProcessInformation(process.Handle,4,ref state,Marshal.SizeOf(state));
+#endif
                 }catch(Exception e){Log("调度 "+e.Message);}
             }
         }

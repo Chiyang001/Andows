@@ -8,8 +8,7 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-50655E?style=flat-square"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe"><strong>下载离线版</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe"><strong>下载轻量版</strong></a>
+  <a href="https://github.com/Chiyang001/Andows/releases"><strong>查看已发布的安装包</strong></a>
   &nbsp; · &nbsp; <a href="#快速开始">快速开始</a>
   &nbsp; · &nbsp; <a href="#从源码构建">从源码构建</a>
   &nbsp; · &nbsp; <a href="https://github.com/Chiyang001/Andows/issues">反馈问题</a>
@@ -21,21 +20,28 @@ Andows 把安卓应用放进独立的 Windows 窗口。第一次打开 APK 时�
 
 ## 快速开始
 
-**两个版本任选其一。** 两者使用同一套 Android 14 环境，已安装的应用和数据可沿用。
+**按 Windows 版本选择安装包。** Windows 10/11 下的离线版和轻量版共用 Android 14 环境，覆盖安装可沿用已有应用和数据。可在 [v0.1.1 发布页](https://github.com/Chiyang001/Andows/releases/tag/v0.1.1) 下载以下安装包和 SHA-256 校验清单。
 
 | Windows x64 安装包 | 大小 | 如何准备安卓环境 |
 | --- | ---: | --- |
-| [离线版 · Offline](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Offline.exe) | 1.89 GiB | 内置系统镜像、模拟器、ADB 和窗口组件，下载后可断网安装并打开本地 APK。 |
-| [轻量版 · Online](https://github.com/Chiyang001/Andows/releases/download/v0.1.0/Andows-Setup-0.1.0-x64-Online.exe) | 约 443 KiB | 仅安装主程序。已有完整环境可直接使用，首次缺少组件时经确认从 GitHub 和 Google 下载，合计约 1.89 GiB。 |
+| Windows 10/11 · Offline | 1.89 GiB | 内置 Android 14、模拟器、ADB 和窗口组件，可断网安装并打开本地 APK。 |
+| Windows 10/11 · Online | 约 0.5 MiB | 仅安装主程序。已有完整环境可直接使用，首次缺少组件时经确认下载，合计约 1.89 GiB。 |
+| Windows 7 SP1 · Win7-Offline | 约 1.77 GiB | 实验性兼容版，内置 Android 13 和旧版引擎，使用软件渲染，需单独准备虚拟化驱动。 |
 
-轻量版支持分段续传和 SHA-256 校验。下载中断后，重新打开应用即可继续。如果无法访问下载源，可直接覆盖安装离线版。应用自身的登录、播放等在线功能仍需网络。
+轻量版在主窗口和双击 APK 的进度窗口中显示总进度、已下载大小和速度。下载器通过 HTTPS 在 Google 的多条线路及 GitHub、SourceForge 的对应文件之间择速，最多并行传输 12 个分片。每个分片和完整压缩包都经过 SHA-256 校验。重新打开应用可复用已校验的分片。如果无法访问下载源，可直接覆盖安装离线版。
 
-1. **准备电脑。** 使用 x64 版 Windows 10 或 11，开启处理器虚拟化和「Windows 虚拟机监控程序平台」。首次准备请在系统盘预留至少 **13 GB**，大型游戏需要更多空间。
+1. **准备电脑。** Windows 10/11 x64 请开启处理器虚拟化和「Windows 虚拟机监控程序平台」，重启系统并在系统盘预留至少 **16 GB**。Windows 7 请按下方说明准备。大型游戏需要更多空间。
 2. **安装 Andows。** 下载上表任一安装包，按中文向导安装。需要双击启动时，勾选「用 Andows 双击打开 APK」。
 3. **打开第一个应用。** 双击来源可信的 APK，或将它拖到 Andows 窗口。首次打开会在本机创建虚拟设备并初始化简体中文环境，等待时间取决于电脑性能。
 4. **固定到任务栏。** 应用打开后，右键任务栏上的应用图标，选择「固定到任务栏」。在安卓窗口内，鼠标右键用于返回。
 
 > 如果双击仍打开其他程序，请右键 APK，选择「打开方式」→「选择其他应用」→ Andows →「始终」。也可以在主窗口右下角点击「启用双击打开」。
+
+### Windows 7 SP1 兼容版
+
+仅面向 64 位 Windows 7 SP1，系统盘建议预留至少 20 GB。先安装 [.NET Framework 4.8](https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48) 和 [通用 C 运行库更新](https://support.microsoft.com/en-us/servicing/os/windows/2020/04/update-for-universal-c-runtime-in-windows)，开启 BIOS 虚拟化。按硬件选择 [Google AEHD 1.7](https://github.com/google/android-emulator-hypervisor-driver/releases/tag/v1.7) 或适用的 [Intel HAXM](https://github.com/intel/haxm/wiki/Installation-Instructions-on-Windows)，安装包不会修改系统驱动。Win7 无需开启 Windows 虚拟机监控程序平台。
+
+旧版系统和引擎已停止维护。兼容版在 Win11 主机上通过了 Android 13 引导、中文初始化、测试 APK 安装及独立窗口测试，尚未在真实 Win7 设备上验收。需要 Android 14 或更新版本的应用无法在兼容版运行。兼容版数据独立存放在 `%LOCALAPPDATA%\AndowsWin7`。
 
 ## 日常使用
 
@@ -45,12 +51,15 @@ Andows 把安卓应用放进独立的 Windows 窗口。第一次打开 APK 时�
 | 登录后直接使用 | 打开「设置 → 开机自启动」。下次登录时会静默启动本机的安卓环境，不显示主窗口或托盘图标。 |
 | 在两端传文件 | 打开「设置 → 共享目录」。默认连接 Windows 文档下的 `Andows 共享` 与安卓内部存储的 `Download/Andows`。 |
 | 释放后台资源 | 关闭所有安卓应用窗口，在「设置」中点击「关闭环境」。平时关闭窗口后，安卓环境会保持在线并在空闲时降低功耗。 |
+| 处理显卡兼容问题 | Windows 10/11 下打开「设置 → 兼容模式」，关闭环境后重新启动。更新驱动后可取消勾选，重启环境再试。 |
 
 共享目录会双向同步新增和修改的文件，删除只在操作的一端生效。更换电脑端目录后，请以设置里显示的安卓端路径为准。建议选择专用文件夹，也可以随时停止共享。
 
 ## 兼容性与反馈
 
-Andows 使用 Android 14 x86_64 虚拟环境和独立虚拟显示器。程序会根据主机资源分配处理器和内存，优先传输最近的画面，并降低后台窗口的编码频率。
+Andows 使用 x86_64 虚拟环境和独立虚拟显示器。程序根据主机资源分配处理器和内存，首次创建设备时根据磁盘剩余空间设置数据分区，已有数据盘不会自动缩小。
+
+启动时遇到图形错误或无法识别的提前退出，普通版会尝试软件渲染、关闭 Vulkan 与快照并限制资源用量，成功后记住设置。磁盘空间、运行库、虚拟化或端口问题会单独提示。仍无法启动时，在「设置 → 打开日志文件夹」查找 `Andows.log` 中本次的「引擎诊断」和「虚拟化检测」。单独的退出码 1 无法确定故障原因。
 
 - 优先使用完整的 **x86_64** 或 **arm64-v8a** APK。仅含 32 位原生库的应用、缺少必要分包的 APK 可能无法安装。
 - ARM 转译、应用自身的设备检查和图形要求都可能影响运行。部分大型游戏、视频和音乐应用仍可能卡顿或退出。
@@ -77,11 +86,12 @@ Set-Location Andows
 
 上面的命令只生成主程序。如果电脑上已经装有 Andows 运行环境，可以直接运行 `bin\Andows.exe`。首次使用请通过以下任一安装包准备环境。
 
-使用 NSIS 3 构建中文安装包，输出目录为 `dist\`。构建离线版时会获取三个原始组件，后续复用 `.cache\` 下通过 SHA-256 校验的压缩包。轻量版跳过这一步，安装后按需调用 Windows 自带的 `curl.exe` 下载。构建脚本不会读取已安装应用和虚拟机的用户数据。公开分发前，请确认具备[第三方组件](THIRD-PARTY-NOTICES.md)的分发权限。如果编译器不在 PATH 或默认安装位置，通过 `-MakeNSIS` 指定 `makensis.exe` 的完整路径。
+使用 NSIS 3 构建中文安装包，输出目录为 `dist\`。离线版根据 `installer/archives.txt` 或 `installer/archives-win7.txt` 获取并校验组件，可复用 `.cache\` 中的压缩包。轻量版嵌入分片校验清单，使用 .NET 的 HTTPS 连接池下载。公开分发前，请确认具备[第三方组件](THIRD-PARTY-NOTICES.md)的分发权限。如果编译器不在 PATH 或默认安装位置，通过 `-MakeNSIS` 指定 `makensis.exe` 的完整路径。
 
 ```powershell
 .\installer\build.ps1          # 离线版
 .\installer\build.ps1 -Online  # 轻量版
+.\installer\build.ps1 -Win7    # Win7 专用离线版
 ```
 
 <details>
@@ -93,6 +103,8 @@ Set-Location Andows
 .\tests\ui.ps1
 .\tests\recovery.ps1
 .\tests\sharing.ps1
+.\tests\offline.ps1 -App bin\win7\Andows.exe
+.\tests\ui.ps1 -App bin\online\Andows.exe
 ```
 
 这些脚本会生成测试 APK，检查应用元数据、窗口布局、启动恢复和目录同步。打包后可用 `.\tests\offline.ps1` 在独立虚拟设备中验证解压、首次引导和飞行模式下的 APK 安装与启动。轻量版可用 `.\tests\online.ps1` 验证分段续传、解压及环境复用，添加 `-Full` 可从零下载全部组件。连接运行中安卓环境的性能测试见 [tests/frames.ps1](tests/frames.ps1)。

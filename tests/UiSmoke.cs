@@ -60,6 +60,7 @@ class UiSmoke {
                 Require(w.OwnedWindows.Count==1,"Settings window");
                 var settings=w.OwnedWindows[0];
                 var toggle=(CheckBox)settings.FindName("AutoStart");
+                Require(settings.FindName("Compatibility") is CheckBox,"Compatibility mode");
                 Require(toggle!=null && toggle.IsChecked==(bool)assembly.GetType("Andows.Desktop").GetProperty("AutoStart").GetValue(null,null),"Auto-start setting");
                 Require(!String.IsNullOrWhiteSpace(((TextBlock)settings.FindName("SharePath")).Text),"Shared folder path");
                 Require(((TextBlock)settings.FindName("GuestPath")).Text.Contains("安卓端"),"Android folder path");
@@ -76,6 +77,29 @@ class UiSmoke {
             ((TextBlock)progress.FindName("Progress")).Text="正在启动安卓系统 · 12 秒";
             Show(progress);
             Render(progress,"progress");
+            var transfer=app.GetMethod("ShowTransfer",Flags);
+            if(transfer!=null){
+                foreach(bool standalone in new[]{false,true}){
+                    var target=standalone?progress:w;
+                    app.GetField("window",Flags).SetValue(null,target);
+                    app.GetField("standalone",Flags).SetValue(null,standalone);
+                    if(standalone)((TextBlock)target.FindName("Progress")).Text="正在下载安卓系统";
+                    if(!standalone){
+                        w.Width=w.MinWidth;
+                        app.GetMethod("SetStatus",Flags).Invoke(null,new object[]{"正在下载安卓系统"});
+                    }
+                    transfer.Invoke(null,new object[]{1048576000L,2031908389L,27300000d});
+                    var bar=(ProgressBar)target.FindName("TransferBar");
+                    Require(!bar.IsIndeterminate && bar.Value==1048576000L && bar.Maximum==2031908389L && bar.IsVisible,"Transfer progress");
+                    Require(((TextBlock)target.FindName("TransferStats")).Text.Contains("MiB/s"),"Speed");
+                    Render(target,standalone?"download-apk":"download-home");
+                    transfer.Invoke(null,new object[]{0L,0L,0d});
+                    Require(standalone?bar.IsIndeterminate:!bar.IsVisible,"Transfer reset");
+                }
+                app.GetField("standalone",Flags).SetValue(null,false);
+                app.GetField("window",Flags).SetValue(null,w);
+                w.Width=684;
+            }
             progress.Close();
             // In-memory entries exercise the row template even with an empty local library.
             var library=(System.Collections.IList)app.GetField("library",Flags).GetValue(null);

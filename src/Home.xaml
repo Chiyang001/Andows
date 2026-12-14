@@ -126,7 +126,7 @@
         </ScrollViewer>
       </Grid>
     </Border>
-    <Grid Grid.Row="4" Margin="29,0,21,0">
+    <Grid Grid.Row="4" Margin="29,0,21,0" Name="NormalStatus">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Ellipse Name="Dot" Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,8,0" Fill="#159974"/>
       <TextBlock Grid.Column="1" Name="State" FontSize="12" VerticalAlignment="Center" Foreground="#506E65" TextTrimming="CharacterEllipsis"/>
@@ -136,6 +136,13 @@
           <TextBlock Name="AssocText"/>
         </StackPanel>
       </Button>
+    </Grid>
+    <Grid Grid.Row="4" Name="Transfer" Margin="28,7,28,9" Visibility="Collapsed">
+      <DockPanel VerticalAlignment="Top" Margin="0,2,0,0">
+        <TextBlock Name="TransferStats" DockPanel.Dock="Right" Foreground="#206754" FontSize="12"/>
+        <TextBlock Name="TransferLabel" Foreground="#24443C" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <ProgressBar Name="TransferBar" Height="5" VerticalAlignment="Bottom" Margin="0,0,0,3" Foreground="#0E8568" Background="#D8ECE5" BorderThickness="0" AutomationProperties.Name="环境下载总进度"/>
     </Grid>
   </Grid>
 </Window>

@@ -6,7 +6,26 @@ $assembly=[Reflection.Assembly]::LoadFile((Resolve-Path $App).Path)
 $type=$assembly.GetType('Andows.Provision')
 $download=$type.GetMethod('DownloadMissing',[Reflection.BindingFlags]'NonPublic,Static')
 if(!$download){throw 'Build the online edition first'}
-$progress=[Action[string]][Console]::WriteLine
+$progress=[Action[string]]{param($message) Write-Host $message}
+Add-Type -TypeDefinition @'
+using System;
+public static class DownloadProbe {
+    public static long Total,Max;
+    public static int Updates;
+    public static bool Complete,Hidden;
+    public static Action<long,long,double> Report=(done,total,speed)=>{
+        if(total==0){Hidden=true;return;}
+        if(done<0 || done>total || speed<0 || (Total>0 && total!=Total))throw new Exception("Bad transfer progress");
+        Total=total;Updates++;
+        if(done>Max+128*1048576L || done==total){
+            Max=done;
+            Console.WriteLine("{0:0.0}% {1:0.0} MiB/s",done*100.0/total,speed/1048576);
+        }
+        if(done==total)Complete=true;
+    };
+}
+'@
+$type.GetField('Progress',[Reflection.BindingFlags]'NonPublic,Static').SetValue($null,[DownloadProbe]::Report)
 $id='online-test-'+[Guid]::NewGuid().ToString('N')
 $cache=(Resolve-Path .cache).Path
 $data=Join-Path $cache $id
@@ -29,9 +48,12 @@ try {
                 }
             }finally{$file.Dispose()}
             [IO.File]::WriteAllText("$dir\$name.3.part",'incomplete')
+            [IO.File]::WriteAllBytes("$dir\$name.2.part",[byte[]]::new($block))
         }
     }
     $download.Invoke($null,@([string]$data,$progress))
+    if(![DownloadProbe]::Complete -or ![DownloadProbe]::Hidden -or [DownloadProbe]::Updates -lt 6){throw 'Missing download progress'}
+    "Verified $([DownloadProbe]::Updates) progress updates, $([DownloadProbe]::Total) bytes"
     if(!(Test-Path "$data\engine\platform-tools\adb.exe") -or !(Test-Path "$data\bridge.jar")){throw 'Missing support files'}
     if(Get-ChildItem "$data\downloads" -Recurse -File){throw 'Download cache not cleared'}
     # A null callback would fail immediately if a second invocation tried to download.

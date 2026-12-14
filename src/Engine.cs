@@ -11,7 +11,12 @@ using System.Threading.Tasks;
 
 namespace Andows {
     internal static partial class Engine {
-        public static readonly string Data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Andows");
+#if WIN7
+        internal const string DataName="AndowsWin7", Api="33", Android="Android 13";
+#else
+        internal const string DataName="Andows", Api="34", Android="Android 14";
+#endif
+        public static readonly string Data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),DataName);
         public static readonly string Root=Path.Combine(Data,"engine");
         public static readonly string Base=AppDomain.CurrentDomain.BaseDirectory;
         public static readonly string LogFile=Path.Combine(Data,"Andows.log");
@@ -74,11 +79,7 @@ namespace Andows {
             string folder=Path.Combine(Avd,Profile+".avd");
             string ini=Path.Combine(Avd,Profile+".ini");
             Directory.CreateDirectory(folder);
-            if(!File.Exists(ini)){
-                string config=File.ReadAllText(Path.Combine(Data,"config.ini")).Replace("=Andows","="+Profile);
-                File.WriteAllText(Path.Combine(folder,"config.ini"),config);
-                File.WriteAllText(ini,"avd.ini.encoding=UTF-8\npath="+folder+"\ntarget=android-34\n");
-            }
+            PrepareDevice(folder,ini);
             Run(Adb,"start-server",6000);
             if(Connect(folder,status)==Health.Ready){
                 Shell("wm dismiss-keyguard",3000);
@@ -220,7 +221,7 @@ namespace Andows {
                             if(r.Contains("VERSION_DOWNGRADE"))throw new Exception("已安装更高版本，未覆盖应用。");
                             if(r.Contains("MISSING_SPLIT"))throw new Exception("此 APK 缺少分包，请使用完整安装包。");
                             if(r.Contains("INSUFFICIENT_STORAGE"))throw new Exception("安卓空间不足，请先卸载不需要的应用。");
-                            throw new Exception("安装失败。请确认这是兼容 Android 14 的完整 APK。");
+                            throw new Exception("安装失败。请确认这是兼容 "+Android+" 的完整 APK。");
                         }
                         firstInstall=String.IsNullOrEmpty(item.Hash);
                         item.Hash=apk.Hash;
@@ -275,12 +276,18 @@ namespace Andows {
                 " --window-title="+Quote(item.Label)+" --no-audio --no-clipboard-autosync --video-codec-options=priority=0,latency=0,max-bframes=0 --window-width="+
                 WindowWidth(item));
             Taskbar.Prepare(start,item);
+#if WIN7
+            start.Arguments+=" --hwdec=disabled --render-driver=software";
+#endif
             start.EnvironmentVariables["SCRCPY_SERVER_PATH"]=DisplayServer();
             if(ShowScreen(start,item,pidFile,firstInstall))return;
             // Some GPU drivers cannot create the extra EGL surface. Fall back only
             // on a failed client start, never after an app window has been shown.
             Log("低延迟窗口初始化失败，改用兼容显示 "+item.Id);
             start.EnvironmentVariables.Remove("SCRCPY_SERVER_PATH");
+#if !WIN7
+            start.Arguments+=" --hwdec=disabled --render-driver=software";
+#endif
             if(!ShowScreen(start,item,pidFile,firstInstall))
                 throw new Exception("应用窗口未能打开，请重新尝试。");
         }

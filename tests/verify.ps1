@@ -22,6 +22,27 @@ $sample="Display #8 (activities from top to bottom):`n    * Hist  #1: ActivityRe
 if(!$check.Invoke($null,@($sample,'8')) -or $check.Invoke($null,@($sample,'5'))){throw 'Window detection failed'}
 'Empty display detection OK'
 $flags=[Reflection.BindingFlags]'NonPublic,Static'
+$issue=$engine.GetMethod('StartupIssue',$flags)
+foreach($case in @(
+    @('ERROR | Not enough space to create userdata partition','磁盘'),
+    @('PANIC: Broken AVD system path. Check your ANDROID_SDK_ROOT','设备配置'),
+    @('qemu: could not load PC BIOS','设备配置'),
+    @('x86_64 emulation currently requires hardware acceleration','虚拟机监控程序平台'),
+    @('ERROR | emulator already running','占用'),
+    @('Permission denied','权限'),
+    @('vcruntime140_1.dll not found','运行库')
+)){
+    $msg=$issue.Invoke($null,@($case[0],1))
+    if(!$msg -or !$msg.Contains($case[1])){throw "Startup error mismatch $case"}
+}
+foreach($trace in 'ERROR | Failed to initialize Vulkan','failed to allocate guest memory',''){
+    if($issue.Invoke($null,@($trace,1))){throw "Unexpectedly prevented fallback for $trace"}
+}
+$disk=$engine.GetMethod('DataDiskSize',$flags)
+foreach($case in @(@(6,0),@(8,4),@(14,10),@(22,14),@(60,48))){
+    if($disk.Invoke($null,@([long]$case[0]*1GB)) -ne $case[1]){throw "Data disk budget $case"}
+}
+'Engine diagnostics, fallback eligibility and fresh disk sizing OK'
 $close=$engine.GetMethod('CanCloseDisplay',$flags)
 foreach($case in @(@(2500,$false,2200,$false),@(11999,$false,10000,$false),@(12100,$false,2200,$true),@(3700,$true,2080,$true),@(13500,$true,180,$false))){
     if($close.Invoke($null,@([double]$case[0],$case[1],[double]$case[2])) -ne $case[3]){throw "Window startup grace $case"}
@@ -38,6 +59,7 @@ try {
 } finally { $jar.Dispose(); $sha.Dispose() }
 'Startup grace, window pacing and embedded display server OK'
 $ram=$engine.GetMethod('RamBudget',$flags)
+if($ram.Invoke($null,@(15258,6861,25497)) -ne 3584){throw 'Mixed GPU, 16 GB host memory budget'}
 $cores=$engine.GetMethod('CoreBudget',$flags)
 foreach($case in @(@(8192,5600,7100,2560),@(16384,12000,8704,5632),@(31968,17000,18000,10752),@(65536,49000,31500,12288),@(32768,8400,14400,4096),@(32768,24000,5200,3072))){
     $result=$ram.Invoke($null,[object[]]$case[0..2])

@@ -16,7 +16,7 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Andows")]
 [assembly: AssemblyProduct("Andows")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 
 namespace Andows {
     internal partial class App {
@@ -25,7 +25,24 @@ namespace Andows {
         static TextBlock progress;
         static BitmapFrame logo;
         static T Find<T>(string id) where T:FrameworkElement {return (T)window.FindName(id);}
-        static Stream Resource(string name){return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);}
+        static Stream Resource(string name){
+            Stream source=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+#if WIN7
+            // Win7 has no MDL2 or Fluent icon fonts, including in the caption buttons.
+            if(name.EndsWith(".xaml")){
+                using(var reader=new StreamReader(source)){
+                    string xaml=reader.ReadToEnd().Replace("Segoe Fluent Icons, Segoe MDL2 Assets","Segoe UI Symbol, Microsoft YaHei")
+                        .Replace("Microsoft YaHei UI","Microsoft YaHei").Replace("Android 14",Engine.Android)
+                        .Replace("&#xE8BB;","×").Replace("&#xE921;","−").Replace("&#xE922;","□")
+                        .Replace("&#xE712;","…").Replace("&#xE713;","⚙").Replace("&#xE946;","ⓘ")
+                        .Replace("&#xE711;","×").Replace("&#xE721;","⌕").Replace("&#xECA5;","▦")
+                        .Replace("&#xE71B;","✓").Replace("&#xE8B7;","↔");
+                    return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xaml));
+                }
+            }
+#endif
+            return source;
+        }
         static Brush Color(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
         static BitmapFrame ImageFile(Stream s) {
             using(s){var b=BitmapFrame.Create(s,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);b.Freeze();return b;}
@@ -40,6 +57,7 @@ namespace Andows {
             }catch(Exception e){Engine.Log("后台运行失败 "+e);}
         }
         static void Error(Exception ex){
+            if(ex is AggregateException)ex=((AggregateException)ex).Flatten().InnerExceptions[0];
             ex=ex.GetBaseException();Engine.Log(ex.ToString());
             string message=ex.Message;
             if(ex is UnauthorizedAccessException)message="没有文件访问权限，请将安装包复制到下载文件夹后再试。";
@@ -83,8 +101,28 @@ namespace Andows {
         }
         static void SetStatus(string s){
             if(standalone)progress.Text=s;
-            else Find<TextBlock>("State").Text=s;
+            else Find<TextBlock>("TransferLabel").Text=Find<TextBlock>("State").Text=s;
         }
+#if ONLINE
+        static void ShowTransfer(long bytes,long total,double speed){
+            bool active=total>0;
+            var stats=Find<TextBlock>("TransferStats");
+            var bar=Find<ProgressBar>("TransferBar");
+            if(standalone){
+                window.Height=active?148:126;
+                stats.Visibility=active?Visibility.Visible:Visibility.Collapsed;
+                bar.IsIndeterminate=!active;
+            }else{
+                Find<Grid>("Transfer").Visibility=active?Visibility.Visible:Visibility.Collapsed;
+                Find<Grid>("NormalStatus").Visibility=active?Visibility.Collapsed:Visibility.Visible;
+            }
+            if(!active)return;
+            bar.Maximum=total;
+            bar.Value=bytes;
+            stats.Text=String.Format("{0:0.0}%   ·   {1:0.0} / {2:0.0} MiB",100.0*bytes/total,bytes/1048576.0,total/1048576.0);
+            if(speed>0)stats.Text+=speed>=1048576?String.Format("   ·   {0:0.0} MiB/s",speed/1048576):String.Format("   ·   {0:0} KiB/s",speed/1024);
+        }
+#endif
         static bool checking;
         static void RefreshConnection(){
             if(checking)return;
@@ -115,7 +153,11 @@ namespace Andows {
             }
             bool associated=Desktop.IsDefault;
             Find<TextBlock>("AssocText").Text=associated?"已关联 APK":"启用双击打开";
+#if WIN7
+            Find<TextBlock>("AssocIcon").Text=associated?"✓":"↗";
+#else
             Find<TextBlock>("AssocIcon").Text=associated?"\uE71B":"\uE8A7";
+#endif
             Find<Button>("Assoc").Foreground=Color(associated?"#0E7357":"#425D55");
         }
         static async void Start(string action,string arg=""){
@@ -126,10 +168,17 @@ namespace Andows {
             busy=true;
             if(!standalone)Find<StackPanel>("Items").IsEnabled=Find<Button>("More").IsEnabled=Find<Button>("Pick").IsEnabled=false;
             SetStatus(action=="apk"?"正在读取 APK":"正在准备");
+#if ONLINE
+            Provision.Progress=(bytes,total,speed)=>window.Dispatcher.BeginInvoke(new Action(()=>ShowTransfer(bytes,total,speed)));
+#endif
             try{
                 await Task.Run(()=>Engine.Execute(action,arg,s=>window.Dispatcher.BeginInvoke(new Action(()=>SetStatus(s)))));
             }catch(Exception ex){Error(ex);}
             finally{
+#if ONLINE
+                Provision.Progress=null;
+                ShowTransfer(0,0,0);
+#endif
                 busy=false;
                 if(standalone)window.Close();
                 else{
@@ -140,7 +189,7 @@ namespace Andows {
         }
         static bool ConfirmEnvironment(){
 #if ONLINE
-            return MessageBox.Show("首次使用需从 GitHub 和 Google 下载约 1.89 GiB 的 Android 14 运行组件。下载中断后可续传。请在系统盘预留至少 13 GB 空间。\n\n现在开始下载吗？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes;
+            return MessageBox.Show("首次使用需下载约 1.89 GiB 的 Android 14 运行组件。将从 Google、GitHub 和 SourceForge 自动选择线路，支持断点续传。请在系统盘预留至少 16 GB 空间。\n\n现在开始下载吗？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes;
 #else
             MessageBox.Show("未找到完整的安卓环境，请重新运行 Andows 离线安装包。","Andows",MessageBoxButton.OK,MessageBoxImage.Warning);
             return false;
@@ -165,6 +214,17 @@ namespace Andows {
                 }
             };
             var power=(Button)settings.FindName("Power");
+            var compatibility=(CheckBox)settings.FindName("Compatibility");
+            compatibility.IsChecked=Engine.Compatibility;
+#if WIN7
+            compatibility.IsEnabled=false;
+            compatibility.Content="Win7 兼容版使用软件渲染";
+#else
+            compatibility.Click+=delegate{
+                try{Engine.Compatibility=compatibility.IsChecked==true;}
+                catch(Exception ex){compatibility.IsChecked=Engine.Compatibility;Error(ex);}
+            };
+#endif
             bool running=Engine.Running;
             power.Content=running?"关闭环境":"启动环境";
             power.Click+=delegate{settings.Close();Start(running?"stop":"warm");};
@@ -190,7 +250,11 @@ namespace Andows {
                         Desktop.Associate(false);
                         if(Desktop.IsDefault){
                             MessageBox.Show("请在默认应用中搜索 .apk，然后选择需要的打开方式。","Andows");
+#if WIN7
+                            Process.Start("control.exe","/name Microsoft.DefaultPrograms");
+#else
                             Process.Start("ms-settings:defaultapps");
+#endif
                         }
                     }
                 }else{

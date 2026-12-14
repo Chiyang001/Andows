@@ -43,26 +43,16 @@ namespace Andows {
             if(save)File.WriteAllText(Saved,"");
             Log(Profile+(save?" 手动关闭并保存":" 已关闭离线实例"));
         }
-        static Process LaunchGuest(bool quick,bool fresh,string hardware,Action<string> status){
-            if(Listening())throw new Exception("安卓端口 "+Port+" 或 "+(Port+1)+" 已被占用，未更改其他设备。");
-            string accel=Run(Emulator,"-accel-check",8000);
-            if(!Regex.IsMatch(accel,@"accel:\s*0\b")){Log(accel);throw new Exception("请先开启处理器虚拟化和 Windows 虚拟机监控程序平台，然后重启电脑。");}
-            status(fresh?(large?"首次准备大容量游戏环境":"首次启动，正在准备简体中文环境"):quick?"正在快速恢复安卓环境":"正在启动安卓系统");
-            // Only reuse a snapshot once, following an explicit, synced shutdown.
-            File.Delete(Saved);
-            string args="-avd "+Profile+" -port "+Port+" -no-window -no-boot-anim -no-metrics -gpu host -timezone Asia/Shanghai"+hardware;
-            Log(Profile+(quick?" 快速恢复":" 完整启动"));
-            return Process.Start(StartInfo(Emulator,args+(quick?"":" -no-snapshot-load")));
-        }
         static Health Connect(string folder,Action<string> status){
             bool existing=Owned();
             bool fresh=!File.Exists(Path.Combine(folder,"userdata-qemu.img"));
-            bool quick=!existing&&!fresh&&File.Exists(Saved)&&File.Exists(Path.Combine(folder,@"snapshots\default_boot\snapshot.pb"));
+            bool compatible=Compatibility;
+            bool quick=!existing&&!fresh&&!compatible&&File.Exists(Saved)&&File.Exists(Path.Combine(folder,@"snapshots\default_boot\snapshot.pb"));
             if(quick && File.Exists(ColdNext)){
                 quick=false;
                 Log(Profile+" 上次运行期间应用多次无响应，跳过快照");
             }
-            string hardware=existing?null:HardwareArgs();
+            string hardware=existing?null:HardwareArgs(compatible);
             if(quick){
                 string config=Path.Combine(folder,"hardware-qemu.ini");
                 string last=File.Exists(config)?File.ReadAllText(config):"";
@@ -70,25 +60,42 @@ namespace Andows {
                     " -memory "+Regex.Match(last,@"(?m)^hw\.ramSize\s*=\s*(\d+)").Groups[1].Value;
                 if(hardware!=previous){quick=false;Log(Profile+" 资源配置已改变，跳过旧快照");}
             }
-            for(int attempt=0;attempt<2;attempt++){
-                using(var process=existing?null:LaunchGuest(quick,fresh,hardware??HardwareArgs(),status)){
+            // Existing/quick session -> normal cold boot -> one conservative cold boot.
+            // Never start another VM while the previous one is still listening.
+            for(int attempt=0;attempt<3;attempt++){
+                var trace=new BootTrace();
+                if(!existing && hardware==null)hardware=HardwareArgs(compatible);
+                using(var process=existing?null:LaunchGuest(quick,fresh,hardware,compatible,trace,status)){
                     var watch=Stopwatch.StartNew();
-                    int limit=fresh?85:50;
+                    int limit=compatible?300:fresh?240:120;
                     int last=0;
-                    bool reconnected=false;
+                    bool reconnected=false,retry=false;
                     Health health=Health.Offline;
                     while(watch.Elapsed.TotalSeconds<limit){
                         if(process!=null && process.HasExited && !Listening()){
-                            if(quick)break;
-                            throw new Exception("安卓引擎已退出，退出码 "+process.ExitCode+"。请检查显卡驱动及可用内存。");
-                        }
-                        try{
-                            health=Owned()?Probe():Health.Offline;
-                            if(health==Health.Setup||health==Health.Ready){
-                                if(!existing&&!quick)File.Delete(ColdNext);
-                                return health;
+                            int code=process.ExitCode;
+                            Log(Profile+" 引擎诊断 退出码 "+code+"，启动耗时 "+watch.ElapsedMilliseconds+" ms");
+                            string detail=trace.Report(true);
+                            if(StartupIssue(detail,code)!=null || compatible)throw BootFailure(code,detail,compatible);
+                            if(quick){quick=false;Log(Profile+" 跳过异常快照，重新引导");}
+                            else{
+                                compatible=true;hardware=null;
+                                Log(Profile+" 改用软件渲染、关闭 Vulkan 和快照并限制资源");
                             }
-                        }catch{health=Health.Offline;}
+                            retry=true;
+                            break;
+                        }
+                        try{health=Owned()?Probe():Health.Offline;}catch{health=Health.Offline;}
+                        if(health==Health.Setup||health==Health.Ready){
+                            if(!existing&&!quick)File.Delete(ColdNext);
+#if !WIN7
+                            if(!existing && compatible && !Compatibility){
+                                Compatibility=true;
+                                Log(Profile+" 兼容模式启动成功，下次沿用");
+                            }
+#endif
+                            return health;
+                        }
                         int seconds=(int)watch.Elapsed.TotalSeconds;
                         if(health==Health.Offline && (existing||quick)){
                             if(!reconnected && seconds>=(existing?0:3)){
@@ -104,6 +111,8 @@ namespace Andows {
                         }
                         Thread.Sleep(seconds<4?180:400);
                     }
+                    if(retry)continue;
+                    trace.Report(false);
                     Log(Profile+" 启动检查 "+health+" "+watch.ElapsedMilliseconds+" ms");
                     if(!(existing||quick)||health!=Health.Offline)break;
                     if(Instances(Screen).Length!=0)throw new Exception("安卓服务离线，请先关闭安卓应用窗口后重试。");
