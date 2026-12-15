@@ -26,7 +26,8 @@ namespace Andows {
                 command=key==null?null:key.GetValue("") as string;
             if(String.Equals(command,"\""+Exe+"\" \"%1\"",StringComparison.OrdinalIgnoreCase)){
                 Associate(false);
-                using(var choices=Registry.CurrentUser.OpenSubKey(Classes+@".apk\OpenWithProgids",true))
+                foreach(string suffix in Extensions)
+                using(var choices=Registry.CurrentUser.OpenSubKey(Classes+suffix+@"\OpenWithProgids",true))
                     if(choices!=null)choices.DeleteValue(Key,false);
                 Registry.CurrentUser.DeleteSubKeyTree(Classes+Key,false);
                 SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);
@@ -38,7 +39,7 @@ namespace Andows {
             }
             if(Directory.Exists(Path.Combine(Engine.Data,"apps"))){
                 foreach(var item in Entry.All()){
-                    if(Owns(item.Shortcut,item.Id))File.Delete(item.Shortcut);
+                    if(Owns(item.Shortcut,item.Key))File.Delete(item.Shortcut);
                 }
             }
         }

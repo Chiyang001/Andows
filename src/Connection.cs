@@ -13,21 +13,31 @@ namespace Andows {
         // The emulator console can work even when Android is completely offline.
         static Health Probe(){
             string answer=Shell("getprop sys.boot_completed; getprop persist.sys.locale; service check package; test -s "+BridgePath+" && echo ready",1600).Replace("\r","");
-            if(answer=="1\nzh-CN\nService package: found\nready")return Health.Ready;
+            if(answer=="1\nzh-CN\nService package: found\nready" ||
+               current==Guest.Core && answer.StartsWith("1\n") && answer.EndsWith("Service package: found\nready"))return Health.Ready;
             if(answer.StartsWith("1\n")&&answer.Contains("Service package: found"))return Health.Setup;
             return answer.Contains("Service package:")?Health.Starting:Health.Offline;
         }
         public static bool Available(){
-            bool previous=large;
+            var previous=current;
             try{
-                large=false;
-                if(Ready())return true;
-                large=true;
+                foreach(var guest in Guests){
+                    current=guest;
+                    if(Ready())return true;
+                }
+                current=Guest.Core;
                 return Ready();
-            }finally{large=previous;}
+            }finally{current=previous;}
         }
         static bool Listening(){
             return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==Port||x.Port==Port+1);
+        }
+        static void CheckCoreServer(){
+            if(!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==CoreServerPort))return;
+            foreach(var p in Instances(Adb))using(p){
+                if(OwnListener(CoreServerPort,p.Id))return;
+            }
+            throw new IOException("安卓设备连接端口已被占用，请关闭冲突的程序后重试。");
         }
         static string Saved {get{return Path.Combine(Avd,Profile+".saved");}}
         static string ColdNext {get{return Path.Combine(Avd,Profile+".cold");}}
@@ -58,7 +68,19 @@ namespace Andows {
                 string last=File.Exists(config)?File.ReadAllText(config):"";
                 string previous=" -cores "+Regex.Match(last,@"(?m)^hw\.cpu\.ncore\s*=\s*(\d+)").Groups[1].Value+
                     " -memory "+Regex.Match(last,@"(?m)^hw\.ramSize\s*=\s*(\d+)").Groups[1].Value;
-                if(hardware!=previous){quick=false;Log(Profile+" 资源配置已改变，跳过旧快照");}
+                if(hardware!=previous){
+                    // Available host memory fluctuates when several guests are open.
+                    // A safe, smaller saved configuration can still resume unchanged.
+                    var oldRam=Regex.Match(previous,@"^ -cores (\d+) -memory (\d+)$");
+                    var newRam=Regex.Match(hardware,@"^ -cores (\d+) -memory (\d+)$");
+                    int saved,limit;
+                    if(Play && oldRam.Success && newRam.Success && oldRam.Groups[1].Value==newRam.Groups[1].Value &&
+                       int.TryParse(oldRam.Groups[2].Value,out saved) && int.TryParse(newRam.Groups[2].Value,out limit) &&
+                       saved>=2048 && saved<=limit){
+                        hardware=previous;
+                        Log(Profile+" 使用快照配置 "+saved+" MiB");
+                    }else{quick=false;Log(Profile+" 资源配置已改变，跳过旧快照");}
+                }
             }
             // Existing/quick session -> normal cold boot -> one conservative cold boot.
             // Never start another VM while the previous one is still listening.
@@ -91,7 +113,7 @@ namespace Andows {
 #if !WIN7
                             if(!existing && compatible && !Compatibility){
                                 Compatibility=true;
-                                Log(Profile+" 兼容模式启动成功，下次沿用");
+                                Log(Profile+" 已自动切换到软件渲染，下次沿用");
                             }
 #endif
                             return health;

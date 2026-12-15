@@ -24,8 +24,16 @@ namespace Andows {
             view.Icon=logo;
             WindowChrome.SetWindowChrome(view,new WindowChrome {
                 CaptionHeight=caption, ResizeBorderThickness=new Thickness(view.ResizeMode==ResizeMode.CanResize?6:0),
-                GlassFrameThickness=new Thickness(0), CornerRadius=new CornerRadius(0), UseAeroCaptionButtons=false
+                GlassFrameThickness=new Thickness(0), CornerRadius=new CornerRadius(15), UseAeroCaptionButtons=false
             });
+            view.SourceInitialized+=delegate{WindowShape.Enable(new System.Windows.Interop.WindowInteropHelper(view).Handle);};
+            var surface=(Grid)view.Content;
+            Action clip=delegate{
+                surface.Clip=view.WindowState==WindowState.Maximized?null:
+                    new RectangleGeometry(new Rect(surface.RenderSize),15,15);
+            };
+            surface.SizeChanged+=delegate{clip();};
+            view.StateChanged+=delegate{clip();};
             var close=(Button)view.FindName("Close");
             WindowChrome.SetIsHitTestVisibleInChrome((IInputElement)view.FindName("Actions")??close,true);
             close.Click+=delegate{view.Close();};
@@ -52,6 +60,7 @@ namespace Andows {
             };
             Find<Button>("About").Click+=delegate{CreateAbout().ShowDialog();};
             window.SizeChanged+=delegate{
+                Find<TextBlock>("AboutLabel").Visibility=window.ActualWidth<565?Visibility.Collapsed:Visibility.Visible;
                 Find<Viewbox>("Artwork").Width=Math.Max(166,Math.Min(window.ActualWidth*.402,265));
             };
         }
@@ -124,7 +133,8 @@ namespace Andows {
             ImageSource icon=logo;
             if(File.Exists(item.Png))try{icon=ImageFile(File.OpenRead(item.Png));}catch(IOException){}
             catch(NotSupportedException){}
-            row.DataContext=new {Name=item.Label,Package=item.Id,Icon=icon};
+            string prefix=item.EnvironmentLabel==""?"":item.EnvironmentLabel+" · ";
+            row.DataContext=new {Name=item.Label,Package=prefix+item.Id,Icon=icon};
             var options=(Button)row.FindName("Options");
             var menu=Menu(options);
             Add(menu,"创建桌面快捷方式",()=>item.Link());
@@ -133,12 +143,12 @@ namespace Andows {
                 MessageBox.Show(window,"接下来会选中“"+item.Label+"”的快捷方式。右键点击它，选择“固定到任务栏”。部分系统需要先点“显示更多选项”。\n\n也可以在应用运行时，右键点击任务栏中的应用图标进行固定。","固定到任务栏",MessageBoxButton.OK,MessageBoxImage.Information);
                 Process.Start("explorer.exe","/select,\""+item.Shortcut+"\"");
             });
-            Add(menu,"卸载应用",delegate{
-                if(MessageBox.Show(window,"卸载“"+item.Label+"”并删除它在 Andows 中的数据？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Start("remove",item.Id);
+            if(item.Id!=Engine.Store)Add(menu,"卸载应用",delegate{
+                if(MessageBox.Show(window,"卸载“"+prefix+item.Label+"”并删除它在 Andows 中的数据？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Start("remove",item.Key);
             });
             options.Click+=delegate{menu.IsOpen=true;};
-            ((Button)row.FindName("Launch")).Click+=delegate{Start("open",item.Id);};
-            ((Button)row.FindName("Run")).Click+=delegate{Start("open",item.Id);};
+            ((Button)row.FindName("Launch")).Click+=delegate{Start("open",item.Key);};
+            ((Button)row.FindName("Run")).Click+=delegate{Start("open",item.Key);};
             return row;
         }
         static void DropFeedback(bool ready){
@@ -147,7 +157,7 @@ namespace Andows {
         }
         static string DroppedFile(DragEventArgs e){
             var files=e.Data.GetData(DataFormats.FileDrop) as string[];
-            return !busy && files!=null && files.Length==1 && files[0].EndsWith(".apk",StringComparison.OrdinalIgnoreCase)?files[0]:null;
+            return !busy && files!=null && files.Length==1 && Apk.Supported(files[0])?files[0]:null;
         }
     }
 }

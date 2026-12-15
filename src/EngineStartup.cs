@@ -50,14 +50,18 @@ namespace Andows {
 #if WIN7
                 size=Math.Min(size,14);
 #endif
+                if(Play)size=Math.Min(size,14);
                 string config=File.ReadAllText(Path.Combine(Data,"config.ini")).Replace("=Andows","="+Profile)
-                    .Replace("android-34","android-"+Api).Replace("disk.dataPartition.size=48G","disk.dataPartition.size="+size+"G");
+                    .Replace("android-34","android-"+GuestApi).Replace("disk.dataPartition.size=48G","disk.dataPartition.size="+size+"G");
+                if(Play)config=config.Replace("google_apis","google_apis_playstore").Replace("Google APIs","Google Play\nPlayStore.enabled=true");
                 File.WriteAllText(file,config);
                 Log(Profile+" 新设备数据分区 "+size+" GiB");
             }
-            if(!File.Exists(file))throw new IOException("安卓设备配置缺失。已保留数据，请从设置中打开日志文件夹检查设备配置。");
-            if(!File.Exists(ini) || fresh)
-                File.WriteAllText(ini,"avd.ini.encoding=UTF-8\npath="+folder+"\ntarget=android-"+Api+"\n");
+            if(!File.Exists(file))throw new IOException("安卓设备配置缺失。已保留数据，请从设置中打开「环境与日志目录」检查设备配置。");
+            if(!File.Exists(ini) || fresh || !File.ReadAllText(ini).Contains("path="+folder+"\n")){
+                File.WriteAllText(ini,"avd.ini.encoding=UTF-8\npath="+folder+"\ntarget=android-"+GuestApi+"\n");
+                File.Delete(Saved); // a moved AVD must boot with its new paths
+            }
         }
 
         // Preserve useful diagnostics only. Normal emulator output includes ADB public
@@ -107,9 +111,10 @@ namespace Andows {
         }
         static Exception BootFailure(int code,string trace,bool compatible){
             string reason=StartupIssue(trace,code);
+            if(reason==PlatformHelp)return new PlatformException(PlatformHelp);
             if(reason==null && AllocationFailed(trace))reason="系统无法分配安卓所需内存。请关闭占用内存较多的程序，并检查系统分页文件。";
-            if(reason==null)reason=compatible?"兼容模式也未能启动。":"安卓环境未能启动。";
-            return new Exception(reason+"\n\n退出码 "+code+"。请在 Andows 设置中打开日志文件夹，查看 Andows.log 的「引擎诊断」。");
+            if(reason==null)reason=compatible?"切换图形渲染后仍未能启动安卓环境。":"安卓环境未能启动。";
+            return new Exception(reason+"\n\n退出码 "+code+"。请在设置中打开「环境与日志目录」，查看 Andows.log 的「引擎诊断」。");
         }
 
         static Process LaunchGuest(bool quick,bool fresh,string hardware,bool compatible,BootTrace trace,Action<string> status){
@@ -119,8 +124,8 @@ namespace Andows {
             string accel=Run(Emulator,"-accel-check",12000);
             Log(Profile+" 虚拟化检测 "+accel.Replace("\r","").Replace("\n"," "));
             if(String.IsNullOrWhiteSpace(accel))throw new Exception("安卓引擎自检未能运行。请检查运行库是否完整，或重新安装对应的离线版。");
-            if(!Regex.IsMatch(accel,@"accel:\s*0\b"))throw new Exception(PlatformHelp);
-            status(compatible?"正在使用兼容模式启动安卓":fresh?(large?"首次准备大容量游戏环境":"首次启动，正在准备简体中文环境"):quick?"正在快速恢复安卓环境":"正在启动安卓系统");
+            if(!Regex.IsMatch(accel,@"accel:\s*0\b"))throw new PlatformException(PlatformHelp);
+            status(compatible?"正在调整图形渲染并启动安卓":fresh?(current==Guest.Large?"首次准备大容量游戏环境":"首次启动，正在准备简体中文环境"):quick?"正在快速恢复安卓环境":"正在启动安卓系统");
             File.Delete(Saved);
             string args="-avd "+Profile+" -port "+Port+" -no-window -no-boot-anim -timezone Asia/Shanghai";
 #if !WIN7
@@ -135,7 +140,7 @@ namespace Andows {
             // 32.1.11 misreads non-ASCII absolute paths for both the PC BIOS and
             // VerifiedBootParams.textproto. Resolve both from the emulator directory.
             // Keep -qemu last so the launcher still sees every Android option.
-            args+=" -sysdir ../system-images/android-"+Api+"/google_apis/x86_64 -qemu -L lib/pc-bios";
+            args+=" -sysdir ../system-images/android-"+GuestApi+(Play?"/google_apis_playstore":"/google_apis")+"/x86_64 -qemu -L lib/pc-bios";
 #endif
             Log(Profile+(quick?" 快速恢复 ":" 完整启动 ")+args);
             var info=StartInfo(Emulator,args);

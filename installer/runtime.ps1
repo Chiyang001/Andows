@@ -1,5 +1,5 @@
 # Build machine only. The published installer never runs this script.
-param([switch]$Win7)
+param([switch]$Win7,[switch]$ScreenOnly)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $cache=Join-Path $root '.cache'
@@ -8,6 +8,7 @@ $source=Get-Content -Raw -LiteralPath "$root\src\Provision.cs"
 $list=if($Win7){'archives-win7.txt'}else{'archives.txt'}
 foreach($line in (Get-Content -LiteralPath "$PSScriptRoot\$list")){
     $archive,$size,$url=$line.Split(' ')
+    if($ScreenOnly -and $archive -ne 'scrcpy.zip'){continue}
     $path=Join-Path $cache $archive
     $pattern='new Part\("'+[regex]::Escape($archive)+'",[^\r\n]*?"([A-F0-9]{64})"'
     $expected=[regex]::Match($source,$pattern).Groups[1].Value

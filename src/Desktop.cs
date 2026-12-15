@@ -9,32 +9,69 @@ using Microsoft.Win32;
 using System.Collections.Generic;
 
 namespace Andows {
+    internal enum Guest { Standard, Large, Play32, Play64, Core }
+
     internal class Entry {
-        public string Id, Label, Hash, Shortcut;
-        public bool Landscape, Game, Large;
-        public string Folder { get {return Path.Combine(Engine.Data,"apps",Id);} }
+        public readonly string Id,Key;
+        public readonly int Number;
+        public bool IsClone {get{return Number>1;}}
+        internal string DisplayKey {get{return IsClone?Key.Substring(3):Id;}}
+        internal bool CanClone {get{return Target==Guest.Core && Id!=Engine.Store && Id!="top.andows.home" && Id!="top.andows.input";}}
+        public string Label,Hash,Shortcut;
+        public bool Landscape,Game;
+        public Guest Target;
+        internal string EnvironmentLabel {get{return Target==Guest.Core?"Android 15":Target==Guest.Play32?"Play 32 位":Target==Guest.Play64?"Play 64 位":"";}}
+        public string Folder { get {return Path.Combine(Engine.Data,"apps",Key);} }
         public string Ico { get {return Path.Combine(Folder,"app.ico");} }
         public string Png { get {return Path.Combine(Folder,"app.png");} }
         public string FileName {get {return Path.Combine(Folder,"info.txt");}}
-        public Entry(string id) {
-            if(!Apk.Valid(id)) throw new Exception("应用标识无效。");
-            Id=id; Label=id;
+        // Play devices have independent Android user data, even for the same package.
+        // Keep older shortcut arguments and standard/large profile records unchanged.
+        internal static string KeyFor(Guest guest,string id){
+            return guest==Guest.Core?"15+"+id:guest==Guest.Play32?"32+"+id:guest==Guest.Play64?"64+"+id:id;
+        }
+        // Keep the original 15+package and R6 15+2+package shortcut formats.
+        static bool ParseKey(string key,out int number,out string id){
+            number=1;id=key;
+            if(key==null)return false;
+            if(key.StartsWith("15+",StringComparison.Ordinal)){
+                id=key.Substring(3);
+                int split=id.IndexOf('+');
+                if(split>=0){
+                    string part=id.Substring(0,split);
+                    if(!Regex.IsMatch(part,@"\A[1-9][0-9]*\z") || !Int32.TryParse(part,out number) || number<2)return false;
+                    id=id.Substring(split+1);
+                }
+            }else if(key.StartsWith("32+",StringComparison.Ordinal)||key.StartsWith("64+",StringComparison.Ordinal))id=key.Substring(3);
+            return Apk.Valid(id);
+        }
+        internal static bool ValidKey(string key){
+            int number;string id;
+            return ParseKey(key,out number,out id);
+        }
+        public Entry(string key) {
+            if(!ParseKey(key,out Number,out Id)) throw new Exception("应用标识无效。");
+            Key=key;
+            Target=key.StartsWith("15+")?Guest.Core:key.StartsWith("32+")?Guest.Play32:key.StartsWith("64+")?Guest.Play64:Guest.Standard;
+            Label=Id;
             if(File.Exists(FileName)){
                 var values=File.ReadAllLines(FileName);
                 if(values.Length>=3) { Label=values[0]; Hash=values[1]; Shortcut=values[2]; }
+                if(Number==2 && Label.EndsWith(" · 分身",StringComparison.Ordinal))Label+=" 2";
                 if(values.Length>=5) { Landscape=values[3]=="landscape"; Game=values[4]=="game"; }
-                Large=values.Length>=6 && values[5]=="large";
+                if(Target==Guest.Standard && values.Length>=6 && values[5]=="large")Target=Guest.Large;
             }
         }
         public static IEnumerable<Entry> All() {
             string dir=Path.Combine(Engine.Data,"apps");
             Directory.CreateDirectory(dir);
-            return Directory.GetDirectories(dir).Select(Path.GetFileName).Where(Apk.Valid).Select(id=>new Entry(id))
+            return Directory.GetDirectories(dir).Select(Path.GetFileName).Where(ValidKey).Select(id=>new Entry(id))
                 .Where(x=>!String.IsNullOrEmpty(x.Hash)).OrderByDescending(x=>File.GetLastWriteTimeUtc(x.FileName));
         }
         public void Save(){
             Directory.CreateDirectory(Folder);
-            File.WriteAllLines(FileName,new[]{Label,Hash,Shortcut,Landscape?"landscape":"auto",Game?"game":"app",Large?"large":"default"});
+            File.WriteAllLines(FileName,new[]{Label,Hash,Shortcut,Landscape?"landscape":"auto",Game?"game":"app",
+                Target==Guest.Standard?"default":Target.ToString().ToLowerInvariant()});
         }
         public void SetMeta(string info) {
             Directory.CreateDirectory(Folder);
@@ -50,24 +87,29 @@ namespace Andows {
                 }
                 if(line.StartsWith("ICON=")){
                     var bytes=Convert.FromBase64String(line.Substring(5));
-                    File.WriteAllBytes(Png,bytes);
-                    using(var w=new BinaryWriter(File.Create(Ico))) {
-                        w.Write(new byte[]{0,0,1,0,1,0,128,128,0,0,1,0,32,0});
-                        w.Write(bytes.Length);w.Write(22);w.Write(bytes);
-                    }
+                    WriteIcon(bytes);
                 }
             }
         }
+        internal void WriteIcon(byte[] bytes){
+            Directory.CreateDirectory(Folder);
+            File.WriteAllBytes(Png,bytes);
+            using(var w=new BinaryWriter(File.Create(Ico))) {
+                w.Write(new byte[]{0,0,1,0,1,0,128,128,0,0,1,0,32,0});
+                w.Write(bytes.Length);w.Write(22);w.Write(bytes);
+            }
+        }
         public void Link() {
-            if(Desktop.Owns(Shortcut,Id)){Taskbar.Stamp(this);return;}
+            if(Desktop.Owns(Shortcut,Key)){Taskbar.Stamp(this);return;}
             string name=Label;
+            if(EnvironmentLabel!="")name+=" ("+EnvironmentLabel+")";
             if(Regex.IsMatch(name,@"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)",RegexOptions.IgnoreCase)) name="Andows "+name;
-            Shortcut=Desktop.Link(name,"--open "+Id,File.Exists(Ico)?Ico:Desktop.Exe);
+            Shortcut=Desktop.Link(name,"--open "+Key,File.Exists(Ico)?Ico:Desktop.Exe);
             Save();
             Taskbar.Stamp(this);
         }
         public void Forget(){
-            if(Desktop.Owns(Shortcut,Id)) File.Delete(Shortcut);
+            if(Desktop.Owns(Shortcut,Key)) File.Delete(Shortcut);
             File.Delete(FileName);File.Delete(Ico);File.Delete(Png);
             File.Delete(Path.Combine(Folder,"window.pid"));
             File.Delete(Path.Combine(Folder,"pending.dex"));
@@ -135,35 +177,37 @@ namespace Andows {
             }
             throw new Exception("无法创建桌面快捷方式。");
         }
-        public static bool Associated {
-            get {return (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+Classes+".apk","","")==Key;}
-        }
+        static readonly string[] Extensions={".apk",".apks"};
         [DllImport("Shlwapi.dll",CharSet=CharSet.Unicode)]
         static extern int AssocQueryString(uint flags,uint type,string association,string extra,StringBuilder result,ref int size);
-        public static bool IsDefault {
-            get {
-                int size=4096;
-                var path=new StringBuilder(size);
-                return AssocQueryString(0,2,".apk","open",path,ref size)==0 &&
-                    string.Equals(path.ToString(),Exe,StringComparison.OrdinalIgnoreCase);
-            }
+        static bool OpensWithAndows(string suffix){
+            int size=4096;
+            var path=new StringBuilder(size);
+            return AssocQueryString(0,2,suffix,"open",path,ref size)==0 &&
+                string.Equals(path.ToString(),Exe,StringComparison.OrdinalIgnoreCase);
         }
+        public static bool IsDefault {get{return Extensions.All(OpensWithAndows);}}
+        public static bool AnyDefault {get{return Extensions.Any(OpensWithAndows);}}
         public static void Associate(bool enable) {
-            using(var ext=Registry.CurrentUser.CreateSubKey(Classes+".apk"))
-            using(var state=Registry.CurrentUser.CreateSubKey(State)) {
-                if(enable) {
-                    using(var prog=Registry.CurrentUser.CreateSubKey(Classes+Key)){
-                        prog.SetValue("","安卓应用安装包");
-                        using(var cmd=prog.CreateSubKey(@"shell\open\command"))cmd.SetValue("","\""+Exe+"\" \"%1\"");
-                        using(var ico=prog.CreateSubKey("DefaultIcon"))ico.SetValue("","\""+Exe+"\",0");
-                    }
+            if(enable)using(var prog=Registry.CurrentUser.CreateSubKey(Classes+Key)){
+                prog.SetValue("","安卓应用安装包");
+                using(var cmd=prog.CreateSubKey(@"shell\open\command"))cmd.SetValue("","\""+Exe+"\" \"%1\"");
+                using(var ico=prog.CreateSubKey("DefaultIcon"))ico.SetValue("","\""+Exe+"\",0");
+            }
+            using(var state=Registry.CurrentUser.CreateSubKey(State))
+            foreach(string suffix in Extensions)
+            using(var ext=enable?Registry.CurrentUser.CreateSubKey(Classes+suffix):Registry.CurrentUser.OpenSubKey(Classes+suffix,true)){
+                if(ext==null)continue;
+                string previous=suffix==".apk"?"PreviousHandler":"PreviousApksHandler";
+                bool associated=(ext.GetValue("") as string)==Key;
+                if(enable){
                     using(var open=ext.CreateSubKey("OpenWithProgids"))open.SetValue(Key,new byte[0],RegistryValueKind.None);
-                    if(!Associated)state.SetValue("PreviousHandler",ext.GetValue("",""));
+                    if(!associated)state.SetValue(previous,ext.GetValue("",""));
                     ext.SetValue("",Key);
-                } else if(Associated) {
-                    string prev=state.GetValue("PreviousHandler","") as string;
+                } else if(associated) {
+                    string prev=state.GetValue(previous,"") as string;
                     if(String.IsNullOrEmpty(prev))ext.DeleteValue("",false);else ext.SetValue("",prev);
-                    state.DeleteValue("PreviousHandler",false);
+                    state.DeleteValue(previous,false);
                 }
             }
             SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);

@@ -1,78 +1,169 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Andows 设置" Width="500" Height="578" WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
-  <Grid Background="#F5F8F7">
-    <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition Height="86"/><RowDefinition Height="136"/><RowDefinition Height="224"/><RowDefinition/></Grid.RowDefinitions>
-    <Grid Margin="22,0,12,0">
+        Title="Andows 设置" Width="552" Height="650" WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+  <Grid Name="Layout" Background="#F4F8F6">
+    <Grid.RowDefinitions><RowDefinition Height="56"/><RowDefinition Height="54"/><RowDefinition/><RowDefinition Height="54"/></Grid.RowDefinitions>
+    <Grid Margin="23,0,12,0">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#08715B" VerticalAlignment="Center" Text="&#xE713;"/>
-        <TextBlock Margin="9,0,0,1" FontWeight="SemiBold" FontSize="16" Text="设置"/>
+        <TextBlock Margin="9,0,0,1" FontWeight="SemiBold" FontSize="17" Text="设置"/>
       </StackPanel>
       <Button Name="Close" Style="{StaticResource Caption}" Tag="close" HorizontalAlignment="Right" Content="&#xE8BB;" IsCancel="True" VerticalAlignment="Center" ToolTip="关闭" AutomationProperties.Name="关闭"/>
     </Grid>
-    <Border Grid.Row="1" Margin="20,0" CornerRadius="13" Background="White" Padding="17,0">
-      <Grid>
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock FontWeight="SemiBold" FontSize="15" Text="开机自启动"/>
-          <TextBlock Foreground="#5B746C" FontSize="12" Margin="0,6,0,0" Text="登录后静默启动安卓环境，不显示窗口和托盘图标"/>
-        </StackPanel>
-        <CheckBox Name="AutoStart" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" AutomationProperties.Name="开机自启动">
-          <CheckBox.Template>
-            <ControlTemplate TargetType="CheckBox">
-              <Border Name="Track" CornerRadius="12" Width="44" Height="24" Background="#A2B3AE" Padding="3">
-                <Ellipse Name="Knob" HorizontalAlignment="Left" Fill="White" Width="18" Height="18"/>
-              </Border>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsChecked" Value="True">
-                  <Setter TargetName="Track" Property="Background" Value="#08775D"/>
-                  <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                </Trigger>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value="0.84"/></Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </CheckBox.Template>
-        </CheckBox>
-      </Grid>
+    <Border Grid.Row="1" Background="#E5EFEB" CornerRadius="13" Padding="4" Margin="20,0,20,10">
+      <UniformGrid Rows="1">
+        <RadioButton Name="DeviceTab" Content="模拟器设置" GroupName="Page" Style="{StaticResource Category}" IsChecked="True"/>
+        <RadioButton Name="SoftwareTab" Content="软件设置" GroupName="Page" Style="{StaticResource Category}"/>
+      </UniformGrid>
     </Border>
-    <Border Grid.Row="2" Margin="20,12,20,0" CornerRadius="13" Background="White" Padding="17,0">
-      <Grid>
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock FontWeight="SemiBold" FontSize="15" Text="安卓环境"/>
-          <TextBlock Foreground="#5B746C" FontSize="12" Margin="0,6,0,0" LineHeight="19" Text="关闭窗口后保持在线，空闲时降低功耗。&#xA;手动关闭后，下次打开应用时重新启动。"/>
-          <CheckBox Name="Compatibility" Content="兼容模式（软件渲染，下次启动环境时生效）" FontSize="12" VerticalContentAlignment="Center" Margin="0,10,0,0" Cursor="Hand" Foreground="#206754"/>
-        </StackPanel>
-        <Button Name="Power" VerticalAlignment="Center" HorizontalAlignment="Right" Background="#E7F5EF" Foreground="#06664E" Padding="13,8" Content="启动环境"/>
-      </Grid>
-    </Border>
-    <Border Grid.Row="3" Margin="20,12,20,0" CornerRadius="13" Background="White" Padding="17,15">
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="25"/><RowDefinition Height="53"/><RowDefinition Height="27"/><RowDefinition Height="29"/><RowDefinition/></Grid.RowDefinitions>
-        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15" Text="共享目录"/>
-        <TextBlock Name="ShareState" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#08775D" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="325"/>
-        <Grid Grid.Row="1">
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <Border VerticalAlignment="Center" CornerRadius="8" Background="#F4F8F6" BorderBrush="#E2EDE8" BorderThickness="1" Padding="11,8">
-            <DockPanel>
-              <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" VerticalAlignment="Center" Foreground="#08775D" Margin="0,0,9,0" FontSize="15"/>
-              <TextBlock Name="SharePath" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" AutomationProperties.Name="电脑共享目录"/>
-            </DockPanel>
+    <ScrollViewer Grid.Row="2" Name="Pages" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+      <Grid Margin="20,2,20,0">
+        <StackPanel Name="DevicePage">
+          <Border Style="{StaticResource Card}" Padding="17,12">
+            <Grid>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Name="DeviceTitle" Style="{StaticResource Heading}" Text="Android 15"/>
+                <TextBlock Name="DeviceState" Style="{StaticResource Detail}" Text="打开应用时自动启动"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Button Name="Diagnose" Foreground="#06664E" Padding="11,7" Margin="0,0,6,0" Content="检测与修复"/>
+                <Button Name="Power" Background="#E7F5EF" Foreground="#06664E" Padding="13,7" Content="启动环境"/>
+              </StackPanel>
+            </Grid>
           </Border>
-          <Button Grid.Column="1" Name="BrowseShare" Padding="13,8" VerticalAlignment="Center" Margin="9,0,0,0" Background="#E7F5EF" Foreground="#06664E" Content="更改"/>
-        </Grid>
-        <TextBlock Grid.Row="2" Name="GuestPath" VerticalAlignment="Center" FontSize="13" Foreground="#304F45" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Grid.Row="3" Text="双向同步新增和修改的文件，删除只在当前一端生效。" VerticalAlignment="Center" FontSize="12" Foreground="#5B746C"/>
-        <Grid Grid.Row="4">
-          <StackPanel Orientation="Horizontal" Margin="-10,0,0,0" VerticalAlignment="Bottom">
-            <Button Name="OpenShare" Foreground="#06664E" Content="打开目录"/>
-            <Button Name="SyncShare" Foreground="#06664E" Content="立即同步"/>
-          </StackPanel>
-          <Button Name="DisableShare" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="#657C73" Content="停止共享" Margin="0,0,-9,0"/>
-        </Grid>
+          <Border Name="PerformanceCard" Style="{StaticResource Card}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Style="{StaticResource Heading}" Text="性能与显示" VerticalAlignment="Center"/>
+                <Button Name="ResetDevice" Content="恢复推荐值" Foreground="#08745D" Padding="6,3" HorizontalAlignment="Right"/>
+              </Grid>
+              <Grid Margin="0,5,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="处理器" Style="{StaticResource Detail}"/>
+                <ComboBox Name="Cpu" Style="{StaticResource Choice}" AutomationProperties.Name="处理器"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="内存" Style="{StaticResource Detail}"/>
+                <ComboBox Name="Memory" Style="{StaticResource Choice}" AutomationProperties.Name="内存"/>
+              </StackPanel>
+              <StackPanel Grid.Column="4">
+                <TextBlock Text="帧率上限" Style="{StaticResource Detail}"/>
+                <ComboBox Name="FrameRate" Style="{StaticResource Choice}" AutomationProperties.Name="帧率上限"/>
+              </StackPanel>
+              </Grid>
+              <Grid Margin="0,7,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="分辨率" Style="{StaticResource Detail}"/>
+                <ComboBox Name="Resolution" Style="{StaticResource Choice}" AutomationProperties.Name="分辨率"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="屏幕密度" Style="{StaticResource Detail}"/>
+                <ComboBox Name="Density" Style="{StaticResource Choice}" AutomationProperties.Name="屏幕密度"/>
+              </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Style="{StaticResource Detail}" Text="垂直同步"/>
+                  <CheckBox Name="Vsync" Style="{StaticResource Switch}" Margin="0,10,0,0" HorizontalAlignment="Left" AutomationProperties.Name="垂直同步"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Name="DeveloperCard" Style="{StaticResource Card}">
+            <StackPanel>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="Root 权限"/>
+              <TextBlock Name="RootAccessHint" Style="{StaticResource Detail}" Text="在安卓桌面的 KernelSU 中逐个授权，仅建议用于测试。" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <CheckBox Name="RootAccess" Style="{StaticResource Switch}" AutomationProperties.Name="Root 权限" />
+          </Grid>
+          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="ADB 调试"/>
+              <TextBlock Name="AdbDebugHint" Style="{StaticResource Detail}" Text="允许本机调试工具通过 adb devices 连接。" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <CheckBox Name="AdbDebug" Style="{StaticResource Switch}" AutomationProperties.Name="ADB 调试" ToolTip="仅在本机连接。关闭后断开默认 ADB 服务，保留 Andows 安装与投屏所需的本机端口。"/>
+          </Grid>
+            </StackPanel>
+          </Border>
+        <Border Style="{StaticResource Card}" Padding="17,11">
+          <Grid>
+            <TextBlock FontWeight="SemiBold" FontSize="15" Text="Google Play" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button Name="RefreshStore" Content="刷新应用" Foreground="#06664E" Padding="11,7" Margin="0,0,6,0"/>
+              <Button Name="OpenStore" Content="打开商店" Background="#E7F5EF" Foreground="#06664E" Padding="13,7"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        </StackPanel>
+        <StackPanel Name="SoftwarePage" Visibility="Collapsed">
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="开机自启动"/>
+              <TextBlock Name="AutoStartHint" Style="{StaticResource Detail}" Text="登录后静默启动，在系统托盘显示 Andows 图标。" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <CheckBox Name="AutoStart" Style="{StaticResource Switch}" AutomationProperties.Name="开机自启动" />
+          </Grid>
+          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="侧栏自动吸附"/>
+              <TextBlock Name="AutoSnapHint" Style="{StaticResource Detail}" Text="长按拖动，松手时吸附到边缘。双击顶部短横条可复位。" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <CheckBox Name="AutoSnap" Style="{StaticResource Switch}" AutomationProperties.Name="侧栏自动吸附" />
+          </Grid>
+          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="记住桌面窗口大小"/>
+              <TextBlock Style="{StaticResource Detail}" Text="分别记住横屏和竖屏尺寸。关闭后按工作区大小自动调整。"/>
+            </StackPanel>
+            <CheckBox Name="RememberSize" Style="{StaticResource Switch}" AutomationProperties.Name="记住桌面窗口大小"/>
+          </Grid>
+            </StackPanel>
+          </Border>
+        <Border Style="{StaticResource Card}" Height="210">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="25"/><RowDefinition Height="53"/><RowDefinition Height="27"/><RowDefinition Height="29"/><RowDefinition/></Grid.RowDefinitions>
+            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15" Text="共享目录"/>
+            <TextBlock Name="ShareState" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#08775D" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="325"/>
+            <Grid Grid.Row="1">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Border VerticalAlignment="Center" CornerRadius="8" Background="#F4F8F6" BorderBrush="#E2EDE8" BorderThickness="1" Padding="11,8">
+                <DockPanel>
+                  <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" VerticalAlignment="Center" Foreground="#08775D" Margin="0,0,9,0" FontSize="15"/>
+                  <TextBlock Name="SharePath" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" AutomationProperties.Name="电脑共享目录"/>
+                </DockPanel>
+              </Border>
+              <Button Grid.Column="1" Name="BrowseShare" Padding="13,8" VerticalAlignment="Center" Margin="9,0,0,0" Background="#E7F5EF" Foreground="#06664E" Content="更改"/>
+            </Grid>
+            <TextBlock Grid.Row="2" Name="GuestPath" VerticalAlignment="Center" FontSize="13" Foreground="#304F45" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Row="3" Text="双向同步新增和修改的文件，删除只在当前一端生效。" VerticalAlignment="Center" FontSize="12" Foreground="#5B746C"/>
+            <Grid Grid.Row="4">
+              <StackPanel Orientation="Horizontal" Margin="-10,0,0,0" VerticalAlignment="Bottom">
+                <Button Name="OpenShare" Foreground="#06664E" Content="打开目录"/>
+                <Button Name="SyncShare" Foreground="#06664E" Content="立即同步"/>
+              </StackPanel>
+              <Button Name="DisableShare" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="#657C73" Content="停止共享" Margin="0,0,-9,0"/>
+            </Grid>
+          </Grid>
+        </Border>
+          <Border Style="{StaticResource Card}" Margin="0" Padding="8,6">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Name="Link" Content="创建桌面快捷方式" Foreground="#086B54"/>
+                <Button Name="Logs" Content="环境与日志目录" Foreground="#086B54" Margin="5,0"/>
+                <Button Name="Help" Content="使用说明" Foreground="#086B54"/>
+              </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
-    </Border>
-    <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-      <Button Name="Link" Content="创建桌面快捷方式"/>
-      <Button Name="Logs" Content="打开日志文件夹" Margin="5,0"/>
-      <Button Name="Help" Content="使用说明"/>
-    </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="3" Margin="23,0,20,3">
+      <TextBlock Name="ChangeHint" FontSize="12" Foreground="#58766C" VerticalAlignment="Center" Margin="0,0,74,0" TextWrapping="Wrap"/>
+      <Button Name="Done" Content="完成" Padding="19,8" FontWeight="SemiBold" Background="#096E56" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+    </Grid>
   </Grid>
 </Window>

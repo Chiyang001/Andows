@@ -57,4 +57,23 @@ foreach($unexpected in @(
 )){
     Assert-LaunchMatch $unexpected ($sample.Replace($events[8],"1797141975.648   577   617 I $unexpected"))
 }
+$splash=$assembly.GetType('Andows.Engine').GetMethod('SplashTimeout',[Reflection.BindingFlags]'NonPublic,Static')
+$dialog='com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity'
+$trace=@(
+    '1797141960.250 832 830 I wm_task_to_front: [0,62,6]'
+    "1797141960.250 832 830 I wm_create_activity: [0,213,62,$entry,android.intent.action.MAIN,NULL,NULL,268435456]"
+    "1797141960.272 832 830 I wm_create_activity: [0,765,62,$dialog,android.content.pm.action.REQUEST_PERMISSIONS_FOR_OTHER,NULL,NULL,0]"
+    "1797141960.283 832 830 I am_proc_start: [0,3617,10056,cn.kuwo.player,activity,{$full}]"
+    "1797141966.641 832 830 I wm_finish_activity: [0,213,62,$entry,app-request]"
+    "1797141966.912 832 830 I wm_resume_activity: [0,765,62,$dialog]"
+    "1797141966.957 832 830 I wm_finish_activity: [0,765,62,$dialog,removeChild]"
+    '1797141967.258 832 830 I wm_task_removed: [62,62,6,removeChild, last child]'
+) -join "`n"
+if($splash.Invoke($null,@($trace,'6',0,1797141959200L,1797141970000L)) -ne '3617' -or
+   $splash.Invoke($null,@($trace,'7',0,1797141959200L,1797141970000L)) -or
+   $splash.Invoke($null,@($trace,'6',10,1797141959200L,1797141970000L))){throw 'Android 15 task matching'}
+foreach($other in $trace.Replace('app-request','user-request'),$trace.Replace('removeChild','app-request'),
+    $trace.Replace('wm_resume_activity','input_interaction'),$trace.Replace('765,62','765,12')){
+    if($splash.Invoke($null,@($other,'6',0,1797141959200L,1797141970000L))){throw 'Unexpected Android 15 retry'}
+}
 'Startup recovery event tests passed'

@@ -34,7 +34,8 @@ if($Readme){
         $ctx.DrawRoundedRectangle((New-Ink '#93ADA6'),$null,[Windows.Rect]::new(62,36,4,184),2,2)
     }
 }
-Write-Visual "$root\dist\wizard.bmp" 164 314 {
+New-Item -ItemType Directory -Force "$root\.cache\branding" | Out-Null
+Write-Visual "$root\.cache\branding\wizard.bmp" 164 314 {
     $gradient=[Windows.Media.LinearGradientBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#043C38'),[Windows.Media.ColorConverter]::ConvertFromString('#108569'),68)
     $ctx.DrawRectangle($gradient,$null,[Windows.Rect]::new(0,0,164,314))
     foreach($i in 0..5){
@@ -45,7 +46,7 @@ Write-Visual "$root\dist\wizard.bmp" 164 314 {
     $title=[Windows.Media.FormattedText]::new('Andows',[Globalization.CultureInfo]::InvariantCulture,[Windows.FlowDirection]::LeftToRight,[Windows.Media.Typeface]::new('Segoe UI Semibold'),23,[Windows.Media.Brushes]::White,1.0)
     $ctx.DrawText($title,[Windows.Point]::new(82-$title.Width/2,169))
 }
-Write-Visual "$root\dist\header.bmp" 150 57 {
+Write-Visual "$root\.cache\branding\header.bmp" 150 57 {
     $ctx.DrawRectangle([Windows.Media.Brushes]::White,$null,[Windows.Rect]::new(0,0,150,57))
     $ctx.DrawImage($icon,[Windows.Rect]::new(94,8,41,41))
 }

@@ -62,7 +62,8 @@ public final class LatestFrame {
         if (now >= checkAfter) {
             checkAfter = now + 200;
             long mode = pace == null ? 0 : pace.length();
-            interval = mode == 2 ? 250 : mode == 1 ? 45 : 0;
+            // A visible video still needs every frame when another app gets focus.
+            interval = mode == 2 ? 250 : 0;
         }
         long delay = queued >= 2 ? 160 : 0;
         if (now > interactiveUntil) delay = Math.max(delay, interval);

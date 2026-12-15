@@ -45,7 +45,8 @@ namespace Andows {
         static extern void SHChangeNotify(int change,uint flags,string path,IntPtr ignored);
 
         internal static string Identity(string id){
-            if(!Apk.Valid(id))throw new ArgumentException("应用标识无效");
+            if(!Entry.ValidKey(id))throw new ArgumentException("应用标识无效");
+            id=id.Replace("+",".");
             if(id.Length<=110)return "Andows.Android."+id;
             using(var sha=SHA256.Create())return "Andows.Android."+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(id))).Replace("-","");
         }
@@ -76,10 +77,10 @@ namespace Andows {
                 var store=ForWindow(window);
                 try{
                     // Set the relaunch properties before the ID. Explorer reads them when grouping the window.
-                    Put(store,2,"\""+Desktop.Exe+"\" --open "+entry.Id);
+                    Put(store,2,"\""+Desktop.Exe+"\" --open "+entry.Key);
                     Put(store,3,(File.Exists(entry.Ico)?entry.Ico:Desktop.Exe)+",0");
                     Put(store,4,entry.Label.StartsWith("@")?"Andows · "+entry.Label:entry.Label);
-                    Put(store,5,Identity(entry.Id));
+                    Put(store,5,Identity(entry.Key));
                 }finally{Marshal.ReleaseComObject(store);}
             }catch(Exception e){Engine.Log("任务栏 "+entry.Id+" "+e.Message);}
         }
@@ -109,7 +110,7 @@ namespace Andows {
             object link=OpenLink(entry.Shortcut,2);
             try{
                 var store=(IPropertyStore)link;
-                string expected=Identity(entry.Id);
+                string expected=Identity(entry.Key);
                 if(Get(store,5)==expected)return;
                 Put(store,5,expected);
                 store.Commit();

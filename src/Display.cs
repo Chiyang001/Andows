@@ -9,7 +9,16 @@ using System.Reflection;
 namespace Andows {
     internal static partial class Engine {
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+        // The Android 15 AVC encoder is software based. Limit the mirror, not
+        // the guest resolution or the video's decoder. A small presentation
+        // buffer smooths delivery jitter without adding latency to games.
+        internal static string PlaybackOptions(bool wide,int width,bool game){
+            if(game)return "";
+            int edge=wide?width:(int)Math.Ceiling(width*16.0/9);
+            int limit=edge<=1280?1280:1536;
+            return " --max-size="+limit+" --video-buffer=24 --video-codec-options=priority=0,latency=0,max-bframes=0";
+        }
 
         // A running guest does not run the provisioning step on an Andows update.
         // Select the embedded display server at each window launch, under Operation.
@@ -29,13 +38,13 @@ namespace Andows {
         // A virtual display keeps producing frames behind a minimized Windows window.
         // Leave the activity, audio and network running. Only pace the encoder.
         static readonly Dictionary<int,string> rates=new Dictionary<int,string>();
-        internal static int WindowMode(bool minimized,bool otherAndroidActive){
-            return minimized?2:otherAndroidActive?1:0;
+        internal static int WindowMode(bool minimized){
+            return minimized?2:0;
         }
-        static string PaceChange(Process p,string display,bool androidActive,IntPtr foreground){
+        static string PaceChange(Process p,string display){
             var handle=p.MainWindowHandle;
             if(handle==IntPtr.Zero)return null;
-            int mode=WindowMode(IsIconic(handle),androidActive && handle!=foreground);
+            int mode=WindowMode(IsIconic(handle));
             string key=Profile+"."+display+"."+mode;
             string previous;
             if(rates.TryGetValue(p.Id,out previous) && key==previous)return null;
@@ -43,7 +52,7 @@ namespace Andows {
             // bind() clears old hints on a newly created display. A new guard, however,
             // must also restore normal speed if a previous guard had throttled it.
             rates[p.Id]=key;
-            return mode==0?"rm -f "+path:"printf "+(mode==1?"1":"22")+" > "+path;
+            return mode==0?"rm -f "+path:"printf 22 > "+path;
         }
     }
 }

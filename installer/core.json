@@ -1,0 +1,65 @@
+{
+  "config_version": "2",
+  "product": {
+    "name": "AndowsPlayer",
+    "install_dir": "@ROOT@",
+    "version": "6.8.8.0",
+    "product_version": "6.8.8.0",
+    "product": "MuMu6.0",
+    "usage": "default",
+    "platform": "x64",
+    "channel": "default",
+    "fchannel": "default"
+  },
+  "main": {
+    "installed": "true",
+    "state": "ready",
+    "version": "1.8.8.5891",
+    "install_dir": "@ROOT@\\nx_main"
+  },
+  "engines": {
+    "mumu15": {
+      "player": {
+        "installed": "true",
+        "state": "ready",
+        "version": "15.8.8.5893",
+        "android_version": "15.0",
+        "install_dir": "@ROOT@\\nx_device\\15.0\\shell",
+        "nx_device_dir": "nx_device\\15.0",
+        "nx_main_dir": "nx_main",
+        "root_name": "shell",
+        "normal_name": "Andows",
+        "run_admin": "false"
+      },
+      "vms": {
+        "version": "152.0.50.004",
+        "install_dir": "@ROOT@\\vms",
+        "root_name": "vms"
+      },
+      "renderer": {
+        "version": "1.0.101",
+        "install_dir": "@ROOT@\\nx_device\\15.0\\device",
+        "root_name": "device"
+      }
+    }
+  },
+  "exe_name": {
+    "player": "AndowsPlayer",
+    "manager": "MuMuManager",
+    "multi_player": "MuMuNxMain",
+    "updater": "MuMuPlayerUpdater",
+    "crash_reporter": "MuMuPlayerCrashReporter",
+    "statistics_reporter": "MuMuStatisticsReporter",
+    "cleaner": "MuMuPlayerCleaner",
+    "nx_device": "MuMuNxDevice",
+    "nx_main": "MuMuNxMain",
+    "nx_updater": "MuMuNxUpdater",
+    "nx_crash_reporter": "MuMuNxCrashReporter",
+    "nx_cleaner": "MuMuNxDeviceCleaner",
+    "remote_backend": "MuMuRemoteBackend",
+    "remote_service": "MuMuRemoteService",
+    "remote_healthd": "MuMuRemoteHealthd",
+    "nx_service": "MuMuNxService",
+    "nx_launcher": "MuMuNxLauncher"
+  }
+}

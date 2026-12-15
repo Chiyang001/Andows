@@ -24,6 +24,13 @@ public class Probe extends Activity {
         count.setText("点我测试");
         count.setOnClickListener(v -> count.setText("已点击 "+(++i)+" 次"));
         root.addView(count);
+        if (getIntent().getBooleanExtra("ime_test", false)) {
+            EditText input = new EditText(this);
+            input.setHint("输入中文测试");
+            input.setSingleLine(true);
+            root.addView(input, new LinearLayout.LayoutParams(-1, -2));
+            input.requestFocus();
+        }
         setContentView(root);
     }
     int i = 0;

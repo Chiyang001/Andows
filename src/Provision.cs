@@ -17,6 +17,7 @@ namespace Andows {
 #endif
         class Part {
             internal string Archive,Inner,Folder,Hash;
+            internal long SystemSize=4306501632L;
             internal string[] Required;
             internal Part(string archive,string inner,string folder,string hash,params string[] required){
                 Archive=archive;Inner=inner+"/";Folder=folder;Hash=hash;Required=required;
@@ -27,7 +28,7 @@ namespace Andows {
                 return File.Exists(stamp) && File.ReadAllText(stamp)==Hash &&
                     Required.All(f=>{
                         var file=new FileInfo(Path.Combine(path,f));
-                        return file.Exists && (f=="system.img"?file.Length==4306501632L:file.Length>0);
+                        return file.Exists && (f=="system.img"?file.Length==SystemSize:file.Length>0);
                     });
             }
         }
@@ -49,6 +50,59 @@ namespace Andows {
                 "system.img","vendor.img","userdata.img","ramdisk.img","kernel-ranchu","source.properties")
         };
         public static bool Ready {get{return Components.All(c=>c.Valid(Engine.Root));}}
+        public static bool ScreenReady {get{return Components[0].Valid(Engine.Root);}}
+        internal static void EnsureScreen(Action<string> status){
+#if ONLINE
+            if(!ScreenReady){
+                if(Engine.Running)throw new IOException("请先关闭安卓环境，再修复窗口组件。");
+                Download(Engine.Data,status,new[]{Components[0]},Manifest("archives.txt").Where(a=>a[0]=="scrcpy.zip").ToArray(),"blocks.txt");
+            }
+#endif
+            if(!ScreenReady)throw new IOException("缺少窗口组件，请使用在线安装包准备。");
+            SupportFiles(Engine.Data,Engine.Root);
+        }
+        static readonly Part PlayImage=new Part("play30.zip","x86_64",@"system-images\android-30\google_apis_playstore\x86_64","361305A1AF81937C82AF3D0BF22BBC7DA0BEBD46E5C004DEBD5CDCF36550FFDD",
+            "system.img","vendor.img","userdata.img","ramdisk.img","kernel-ranchu","source.properties","VerifiedBootParams.textproto","encryptionkey.img"){SystemSize=2832203776L};
+        static readonly Part ModernImage=new Part("play36.zip","x86_64",@"system-images\android-36\google_apis_playstore\x86_64","279C419C2829627E2BB95104F47E6DE02CA9D14774506195D5DB93D71BD583C8",
+            "system.img","vendor.img","data/empty_data_disk","kernel_cmdline.txt","ramdisk.img","kernel-ranchu","source.properties","VerifiedBootParams.textproto","encryptionkey.img"){SystemSize=2333081600L};
+        internal static Func<bool,bool> ConfirmPlay;
+        internal static Func<bool> ConfirmCompatibility;
+#if CORE
+        internal static string Pin(string name){
+            using(var read=new StreamReader(typeof(Provision).Assembly.GetManifestResourceStream(name+".sha256")))
+                return read.ReadToEnd().Trim();
+        }
+        static readonly Part Android15=new Part("core.zip","android15","android15",Pin("core"),
+            @"nx_device\15.0\shell\MuMuNxDevice.exe",@"nx_device\15.0\device\libRenderer.dll",
+            @"nx_device\15.0\hypervisor\VBoxVMM.dll",@"nx_device\15.0\vms\AndowsPlayer-15.0-base\system.vdi",
+            @"nx_device\15.0\vms\AndowsPlayer-15.0-base\data.vdi",@"nx_device\15.0\vms\AndowsPlayer-15.0-base\ota.vdi");
+        internal static bool CoreReady {get{return Android15.Valid(Engine.Data) && ScreenReady;}}
+        internal static bool PlayRuntimeReady {get{return Components[1].Valid(Engine.Root);}}
+#endif
+        internal static void EnsurePlay(bool modern,Action<string> status){
+#if WIN7
+            if(modern)throw new IOException("Android 16 需要 Windows 10/11 版的引擎。");
+#endif
+            var part=modern?ModernImage:PlayImage;
+#if CORE
+            if(!ScreenReady)throw new IOException("缺少窗口组件，请重新运行内置版安装包。");
+            if(PlayRuntimeReady && part.Valid(Engine.Root)){SupportFiles(Engine.Data,Engine.Root);return;}
+#else
+            if(part.Valid(Engine.Root))return;
+#endif
+            if(ConfirmPlay==null || !ConfirmPlay(modern))throw new OperationCanceledException("未下载 Google Play 环境。");
+#if CORE
+            if(!PlayRuntimeReady){
+                if(Engine.CompatibilityBusy)throw new IOException("请先关闭兼容环境再修复运行组件。");
+                Download(Engine.Data,status,new[]{Components[1]},Manifest("archives.txt").Where(a=>a[0]=="emulator.zip").ToArray(),"blocks.txt");
+            }
+            SupportFiles(Engine.Data,Engine.Root);
+            if(part.Valid(Engine.Root))return;
+#endif
+            string url="https://dl.google.com/android/repository/sys-img/google_apis_playstore/"+
+                (modern?"x86_64-36_r07.zip":"x86_64-30_r10-windows.zip");
+            Download(Engine.Data,status,new[]{part},new[]{new[]{part.Archive,modern?"1924689206":"1404405641",url}},"play-blocks.txt");
+        }
         // The SHA-256-pinned system image archives have extra ZIP64 fields for
         // system.img, even though the legacy offset is also present. Framework
         // 4.8 ignores that extra field and reports both sizes as 0xffffffff.
@@ -115,6 +169,9 @@ namespace Andows {
                                     if(output.Length!=f.Length)throw new InvalidDataException("解压后大小不匹配");
                                 }
                             }
+#if CORE
+                            if(c==Android15 && f.FullName==CoreImage)PrepareAvc(temp,true);
+#endif
                             File.Delete(dest);
                             File.Move(temp,dest);
                         }catch(InvalidDataException e){
@@ -154,31 +211,47 @@ namespace Andows {
 #if WIN7
             if(!Components.All(c=>c.Valid(root)) &&
                 new DriveInfo(Path.GetPathRoot(data)).AvailableFreeSpace<16L*1024*1024*1024)
-                throw new IOException("请在系统盘预留至少 20 GB 空间后重新安装。");
+                throw new IOException("请在安装盘预留至少 20 GB 空间后重新安装。");
 #else
             if(!Components.All(c=>c.Valid(root)) &&
                 new DriveInfo(Path.GetPathRoot(data)).AvailableFreeSpace<13L*1024*1024*1024)
-                throw new IOException("请在系统盘预留至少 16 GB 空间后重新安装。");
+                throw new IOException("请在安装盘预留至少 16 GB 空间后重新安装。");
 #endif
             foreach(var part in Components)Extract(part,archives,root);
             SupportFiles(data,root);
         }
-        internal static int Setup(){
+        internal static int Setup(string destination){
             try{
                 using(var operation=new Mutex(false,@"Local\Andows.Operation")){
                     try{if(!operation.WaitOne(5000))return 2;}catch(AbandonedMutexException){}
                     try{
-                        if(!Ready && Engine.Running)return 2;
-                        Install(Engine.Base,Engine.Data);
+                        if(Engine.RuntimeBusy(destination))return 2;
+#if CORE
+                        if(new DriveInfo(Path.GetPathRoot(destination)).AvailableFreeSpace<5L*1024*1024*1024)
+                            throw new IOException("请在安装盘预留至少 8 GB 空间。");
+                        var root=Path.Combine(destination,"engine");
+                        Extract(Components[0],Engine.Base,root);
+                        Extract(Android15,Engine.Base,destination);
+                        // An existing installation can reuse the pinned archive
+                        // and skip extraction, but still need the decoder fix.
+                        PrepareAvc(Path.Combine(destination,CoreImage),false);
+                        SupportFiles(destination,root);
+#else
+                        Install(Engine.Base,destination);
+#endif
                     }finally{operation.ReleaseMutex();}
                 }
                 return 0;
-            }catch(Exception ex){Engine.Log("离线安装失败 "+ex);return 1;}
+            }catch(Exception ex){
+                try{File.AppendAllText(Path.Combine(destination,"Andows.log"),"离线安装失败 "+ex+Environment.NewLine);}catch{}
+                return 1;
+            }
         }
         public static void Ensure(Action<string> status){
 #if ONLINE
             if(!Ready){
-                if(Engine.Running)throw new IOException("请先关闭安卓环境，再重新准备组件。");
+                if(Engine.CompatibilityBusy || (!ScreenReady && Engine.Running))throw new IOException("请先关闭安卓环境，再重新准备组件。");
+                if(ConfirmCompatibility==null || !ConfirmCompatibility())throw new OperationCanceledException("未下载兼容组件。");
                 DownloadMissing(Engine.Data,status);
                 return;
             }

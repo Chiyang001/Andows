@@ -65,7 +65,8 @@ public final class BuildConfig {
 }
 '@ | Set-Content -LiteralPath "$package\BuildConfig.java" -Encoding ASCII
 if (Test-Path "$root\src\screen") {
-    Get-ChildItem "$root\src\screen" -File -Filter '*.java' | Copy-Item -Destination "$package\video"
+    Copy-Item -LiteralPath "$root\src\screen\LatestFrame.java" -Destination "$package\video"
+    Copy-Item -LiteralPath "$root\src\screen\AndowsInput.java" -Destination "$package\wrappers"
     if (Test-Path "$root\src\screen\patch.ps1") { & "$root\src\screen\patch.ps1" $package }
 }
 Push-Location $stage

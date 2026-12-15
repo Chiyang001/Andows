@@ -1,4 +1,3 @@
-#if ONLINE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -86,7 +85,7 @@ namespace Andows {
                 request.ServicePoint.ConnectionLimit=Workers;
                 request.Timeout=15000;
                 request.ReadWriteTimeout=15000;
-                request.UserAgent="Andows/0.1.1";
+                request.UserAgent="Andows/"+typeof(Provision).Assembly.GetName().Version.ToString(3);
                 request.Headers[HttpRequestHeader.AcceptEncoding]="identity";
                 request.AddRange(start,end);
                 HttpWebResponse response;
@@ -146,7 +145,7 @@ namespace Andows {
                     if(attempt<4)Thread.Sleep(200*(attempt+1));
                 }finally{File.Delete(temp);}
             }
-            throw new IOException("下载中断。已保留校验通过的分段，请检查网络和磁盘空间后重新打开，或使用离线安装包。");
+            throw new IOException("下载中断。已保留校验通过的分段，请检查网络和磁盘空间后重新打开。");
         }
 
         static string[][] Manifest(string resource){
@@ -154,16 +153,23 @@ namespace Andows {
                 return reader.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(s=>s.Split(' ')).ToArray();
         }
 
+#if ONLINE
         static void DownloadMissing(string data,Action<string> status){
+            Download(data,status,Components,Manifest("archives.txt"),"blocks.txt");
+            SupportFiles(data,Path.Combine(data,"engine"));
+        }
+#endif
+        static void Download(string data,Action<string> status,Part[] components,string[][] archives,string blocks){
             string root=Path.Combine(data,"engine");
-            var jobs=Manifest("archives.txt").Select(f=>new {
-                Part=Components.Single(c=>c.Archive==f[0]),Length=long.Parse(f[1]),Url=f[2]
+            var jobs=archives.Select(f=>new {
+                Part=components.Single(c=>c.Archive==f[0]),Length=long.Parse(f[1]),Url=f[2]
             }).Where(j=>!j.Part.Valid(root)).ToArray();
-            if(jobs.Length==0){SupportFiles(data,root);return;}
-            if(new DriveInfo(Path.GetPathRoot(data)).AvailableFreeSpace<13L*1024*1024*1024)
-                throw new IOException("请在系统盘预留至少 16 GB 空间后重试。");
+            if(jobs.Length==0)return;
+            bool screenOnly=jobs.All(j=>j.Part==Components[0]);
+            if(!screenOnly && new DriveInfo(Path.GetPathRoot(data)).AvailableFreeSpace<13L*1024*1024*1024)
+                throw new IOException("请在 "+Path.GetPathRoot(data)+" 盘预留至少 16 GB 空间后重试。");
             ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
-            var hashes=Manifest("blocks.txt").ToDictionary(f=>f[0],f=>f.Skip(1).ToArray());
+            var hashes=Manifest(blocks).ToDictionary(f=>f[0],f=>f.Skip(1).ToArray());
             var meter=new Meter(jobs.Sum(j=>j.Length));
             try{
                 foreach(var job in jobs){
@@ -172,7 +178,7 @@ namespace Andows {
                     Directory.CreateDirectory(cache);
                     string archive=Path.Combine(cache,part.Archive);
                     int count=(int)((job.Length+Block-1)/Block);
-                    string label=part.Archive=="android.zip"?"安卓系统":part.Archive=="emulator.zip"?"模拟器":"窗口组件";
+                    string label=part==PlayImage || part==ModernImage?"Google Play 环境":part.Archive=="android.zip"?"安卓系统":part.Archive=="emulator.zip"?"模拟器":"窗口组件";
                     string[] paths=Enumerable.Range(0,count).Select(i=>archive+"."+i+".part").ToArray();
                     string[] expected=hashes[part.Archive];
                     if(expected.Length!=count)throw new InvalidDataException("分段清单与组件不匹配。");
@@ -193,8 +199,7 @@ namespace Andows {
                     }finally{File.Delete(archive);}
                     foreach(var file in paths)File.Delete(file);
                 }
-                if(!Components.All(c=>c.Valid(root)))throw new IOException("运行组件不完整，请使用离线安装包。");
-                SupportFiles(data,root);
+                if(!components.All(c=>c.Valid(root)))throw new IOException("运行组件不完整，请重新准备。");
             }finally{
                 var report=Progress;
                 if(report!=null)report(0,0,0);
@@ -202,4 +207,3 @@ namespace Andows {
         }
     }
 }
-#endif

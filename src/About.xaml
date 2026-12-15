@@ -44,6 +44,6 @@
         </StackPanel>
       </Button>
     </Grid>
-    <TextBlock Grid.Row="3" Text="Android 14   ·   64 位   ·   Android Emulator   ·   scrcpy" FontSize="12" Foreground="#637B73" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,3"/>
+    <TextBlock Grid.Row="3" Text="Android 14   ·   可选 Google Play   ·   scrcpy" FontSize="12" Foreground="#637B73" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,3"/>
   </Grid>
 </Window>

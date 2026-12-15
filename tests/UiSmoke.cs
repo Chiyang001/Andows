@@ -18,6 +18,7 @@ class UiSmoke {
         w.UpdateLayout();
         w.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
         var grid=(Grid)w.Content;
+        Require(grid.Clip is RectangleGeometry && ((RectangleGeometry)grid.Clip).RadiusX>=10,"Rounded window "+name);
         var img=new RenderTargetBitmap((int)Math.Ceiling(grid.ActualWidth*1.5),(int)Math.Ceiling(grid.ActualHeight*1.5),144,144,PixelFormats.Pbgra32);
         img.Render(grid);
         var png=new PngBitmapEncoder();
@@ -40,6 +41,8 @@ class UiSmoke {
             Call("Home");
             var w=(Window)app.GetField("window",Flags).GetValue(null);
             Show(w);
+            var desktop=(Button)w.FindName("AndroidDesktop");
+            Require((string)desktop.Content=="启动 Android 桌面" && desktop.ContextMenu==null && w.FindName("Play")==null,"Desktop shortcut");
             Render(w,"home");
             bool opened=false;
             w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
@@ -60,13 +63,30 @@ class UiSmoke {
                 Require(w.OwnedWindows.Count==1,"Settings window");
                 var settings=w.OwnedWindows[0];
                 var toggle=(CheckBox)settings.FindName("AutoStart");
-                Require(settings.FindName("Compatibility") is CheckBox,"Compatibility mode");
+                Require(settings.FindName("Compatibility")==null,"Obsolete rendering toggle");
+                Require(settings.FindName("OpenStore") is Button && settings.FindName("RefreshStore") is Button,"Store actions");
                 Require(toggle!=null && toggle.IsChecked==(bool)assembly.GetType("Andows.Desktop").GetProperty("AutoStart").GetValue(null,null),"Auto-start setting");
                 Require(!String.IsNullOrWhiteSpace(((TextBlock)settings.FindName("SharePath")).Text),"Shared folder path");
                 Require(((TextBlock)settings.FindName("GuestPath")).Text.Contains("安卓端"),"Android folder path");
-                foreach(var action in new[]{"BrowseShare","OpenShare","SyncShare","DisableShare"})
+                foreach(var action in new[]{"BrowseShare","OpenShare","SyncShare","DisableShare","Diagnose","Logs"})
                     Require(settings.FindName(action) is Button,action);
                 Render(settings,"settings");
+                var devices=(RadioButton)settings.FindName("DeviceTab");
+                var software=(RadioButton)settings.FindName("SoftwareTab");
+                Require(devices.IsChecked==true && ((StackPanel)settings.FindName("DevicePage")).IsVisible,"Device settings first");
+                if((bool)assembly.GetType("Andows.Engine").GetField("CoreEdition",Flags).GetValue(null)){
+                    foreach(string id in new[]{"Cpu","Memory","FrameRate","Resolution","Density"}){
+                        var c=(ComboBox)settings.FindName(id);
+                        Require(c.IsVisible && c.SelectedIndex>=0,"Selected "+id);
+                        c.IsDropDownOpen=true; settings.UpdateLayout(); c.IsDropDownOpen=false;
+                    }
+                    foreach(var id in new[]{"RootAccess","AdbDebug","Vsync"})
+                        Require(((CheckBox)settings.FindName(id)).IsVisible,"Switch "+id);
+                }
+                software.IsChecked=true;
+                Render(settings,"software");
+                Require(!devices.IsChecked.Value && toggle.IsVisible && ((CheckBox)settings.FindName("AutoSnap")).IsVisible,"Software tab");
+                devices.IsChecked=true;
                 configured=true;
                 ((Button)settings.FindName("Close")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }));

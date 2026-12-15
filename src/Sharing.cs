@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace Andows {
     internal static partial class Engine {
-        const string ShareEvent=@"Local\Andows.ShareChanged";
+        static string ShareEvent {get{return SessionName("ShareChanged");}}
         const string ShareKey=@"HKEY_CURRENT_USER\Software\Andows";
         static string DefaultShare {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"Andows 共享");}}
         static string FolderKey(string root){
@@ -50,6 +50,8 @@ namespace Andows {
                     throw new IOException("请选择系统和应用数据目录之外的文件夹。");
             }
             if(full.Equals(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),StringComparison.OrdinalIgnoreCase) ||
+               (full+"\\").StartsWith(Data+"\\",StringComparison.OrdinalIgnoreCase) ||
+               (Data+"\\").StartsWith(full+"\\",StringComparison.OrdinalIgnoreCase) ||
                Base.StartsWith(full+"\\",StringComparison.OrdinalIgnoreCase))throw new IOException("请单独选择要共享的资料文件夹。");
             SafeDirectory(full);
             return full;
@@ -79,8 +81,11 @@ namespace Andows {
             return "等待同步";
         }
         static void ShareLoop(){
-            using(var standard=new ShareSession())
-            using(var games=new ShareSession())
+            var sessions=Guests.Concat(new[]{Guest.Core}).ToDictionary(g=>g,g=>new ShareSession());
+            try{ShareLoop(sessions);}
+            finally{foreach(var session in sessions.Values)session.Dispose();}
+        }
+        static void ShareLoop(Dictionary<Guest,ShareSession> sessions){
             using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,ShareEvent)){
                 while(Running){
                     string root=null;
@@ -91,17 +96,17 @@ namespace Andows {
                             SafeDirectory(root);
                             bool connected=false;
                             int failed=0;
-                            foreach(bool game in new[]{false,true}){
-                                large=game;
-                                if(!File.Exists(Path.Combine(Avd,Profile+".ini")))continue;
-                                var remote=(game?games:standard).ListFiles(AndroidShare(root));
+                            foreach(var guest in sessions.Keys){
+                                current=guest;
+                                if(guest==Guest.Core?!CoreRunning:!File.Exists(Path.Combine(Avd,Profile+".ini")))continue;
+                                var remote=sessions[guest].ListFiles(AndroidShare(root));
                                 if(remote==null)continue;
                                 connected=true;
                                 failed+=SyncFiles(root,remote);
                             }
                             string message=!connected?"正在连接安卓环境":failed>0?"部分文件未同步，将自动重试":"已同步 · "+DateTime.Now.ToString("HH:mm:ss");
                             File.WriteAllText(ShareStatusPath(root),message);
-                        }else{standard.Dispose();games.Dispose();}
+                        }else foreach(var session in sessions.Values)session.Dispose();
                     }catch(Exception e){
                         Log("共享目录 "+e.Message);
                         try{if(!String.IsNullOrEmpty(root))File.WriteAllText(ShareStatusPath(root),"同步失败，请检查目录或安卓连接");}catch(IOException){}

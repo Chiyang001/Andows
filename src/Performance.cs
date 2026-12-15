@@ -14,7 +14,7 @@ namespace Andows {
         // installed packages in their original profile, including when applying an update.
         static bool UseLargeProfile(Entry item,Apk apk){
             if(item==null)return false;
-            if(!String.IsNullOrEmpty(item.Hash)||apk==null)return item.Large;
+            if(!String.IsNullOrEmpty(item.Hash)||apk==null)return item.Target==Guest.Large;
             if(apk.Length<512L*1024*1024 && !apk.HasGameEngine)return false;
             var config=Path.Combine(Avd,@"Andows.avd\config.ini");
             return File.Exists(config) && Regex.IsMatch(File.ReadAllText(config),
@@ -40,13 +40,20 @@ namespace Andows {
             // The bundled x86_64 engine clamps requests above six to six.
             return Math.Min(6,Math.Max(2,threads-1));
         }
+        // Play devices often share the host with the original Android session.
+        // Keep 2 GiB free for Windows and graphics, and cap the secondary VM.
+        internal static int PlayRamBudget(int free,int commit){
+            int budget=Math.Min(4096,Math.Min(free,commit)-2048);
+            if(budget<2048)throw new Exception("启动 Google Play 环境需要至少 4 GiB 可用内存。请关闭不用的应用，或在设置中关闭安卓环境后重试。");
+            return budget/512*512;
+        }
         static string HardwareArgs(bool compatible){
             var m=new MemoryStatus{Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
             int cores=CoreBudget(Environment.ProcessorCount), ram=3072;
             if(GlobalMemoryStatusEx(ref m)){
                 int total=(int)(m.Total>>20),free=(int)(m.Available>>20),commit=(int)(m.CommitFree>>20);
                 Log(Profile+" 主机 "+Environment.ProcessorCount+" 线程，内存 "+total+" MiB，可用 "+free+" MiB，可提交 "+commit+" MiB");
-                ram=RamBudget(total,free,commit);
+                ram=Play?PlayRamBudget(free,commit):RamBudget(total,free,commit);
             }
             if(compatible){ram=Math.Min(3072,ram);cores=Math.Min(4,cores);}
             Log(Profile+" 安卓配置 "+cores+" 核 "+ram+" MiB");
@@ -67,16 +74,16 @@ namespace Andows {
         static int WindowWidth(Entry item){
             var area=System.Windows.SystemParameters.WorkArea;
             return item.Landscape?(int)Math.Min(1152,Math.Min(area.Width*.84,area.Height*1.48)):
-                Math.Min(540,(int)(area.Height*.49));
+                Math.Min(540,(int)(area.Height*.46));
         }
         static string StandardInstall(Apk apk,Action<string> status,string reason){
             Log("普通安装 "+reason);
             status("正在使用标准安装方式");
-            return Cmd("install --no-incremental -r "+Quote(apk.FilePath),600000);
+            return Cmd("install "+(current==Guest.Core?"--user 0 ":"")+"--no-incremental -r "+Quote(apk.FilePath),600000);
         }
         // A launcher interruption between commit and writing info.txt must not reinstall an identical APK.
         static bool RecoverInstalled(Apk apk,Entry entry) {
-            if(!String.IsNullOrEmpty(entry.Hash))return false;
+            if(apk.IsArchive || !String.IsNullOrEmpty(entry.Hash))return false;
             string installed=Shell("pm path "+entry.Id);
             if(!Regex.IsMatch(installed,@"\Apackage:/data/app/[A-Za-z0-9_~=/+.-]+/base\.apk\z"))return false;
             string actual=Shell("sha256sum '"+installed.Substring(8)+"'",30000);
@@ -97,8 +104,8 @@ namespace Andows {
             return b>a && b-a<=TimeSpan.FromMinutes(10);
         }
         static void MarkSlowStart(string package,string stamp){
-            var entry=new Entry(package);
-            if(String.IsNullOrEmpty(entry.Hash)||entry.Large!=large)return;
+            var entry=new Entry(Entry.KeyFor(current,package));
+            if(String.IsNullOrEmpty(entry.Hash)||entry.Target!=current)return;
             var last=Path.Combine(entry.Folder,"last-anr");
             if(File.Exists(last)){
                 string previous=File.ReadAllText(last);
@@ -114,6 +121,7 @@ namespace Andows {
             QueueOptimization(entry);
         }
         static void QueueOptimization(Entry entry){
+            if(entry.Target==Guest.Play32 || entry.Target==Guest.Core)return;
             try{File.WriteAllText(Path.Combine(entry.Folder,"pending.dex"),entry.Hash);}
             catch(IOException e){Log(e.Message);}
         }
@@ -172,7 +180,7 @@ namespace Andows {
             foreach(var item in Entry.All()){
                 string path=Path.Combine(item.Folder,"pending.dex");
                 if(!File.Exists(path)||File.ReadAllText(path)!=item.Hash)continue;
-                large=item.Large;
+                current=item.Target;
                 if(!Owned())continue;
                 // The foreground launcher can reconnect while an optimization is running.
                 // Keep compilation at ART's background priority and off the window monitor thread.
@@ -186,6 +194,16 @@ namespace Andows {
         }
         static string Install(Apk apk,Action<string> status){
             var timer=Stopwatch.StartNew();
+            if(apk.IsArchive){
+                string[] files=apk.SelectFiles(Shell("getprop ro.product.cpu.abilist"));
+                status("正在安装 "+files.Length+" 个 APK 文件");
+                string args=(files.Length==1?"install":"install-multiple")+(current==Guest.Core?" --user 0":"")+" --no-incremental -r "+String.Join(" ",files.Select(Quote));
+                if(args.Length>32000)throw new IOException("分包路径过长，无法一次安装。请使用精简的设备专用 APKs。");
+                Log(Profile+" 安装 APKs "+apk.Package+" 共 "+files.Length+" 个文件");
+                return Cmd(args,600000);
+            }
+            if(current==Guest.Play32)return StandardInstall(apk,status,"Android 11");
+            if(current==Guest.Core)return StandardInstall(apk,status,"Android 15");
             if(apk.Length<4*1024*1024)return StandardInstall(apk,status,"小型安装包");
             string size=apk.Length.ToString(CultureInfo.InvariantCulture);
             // The fast session defers ahead-of-time compilation. Android's installer still checks the APK.

@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="top.andows.home" android:versionCode="2" android:versionName="0.2.0">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <queries>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+        <package android:name="com.android.documentsui"/>
+        <package android:name="com.android.settings"/>
+    </queries>
+    <application android:label="Andows" android:icon="@drawable/andows" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false"
+        android:directBootAware="true" android:defaultToDeviceProtectedStorage="true">
+        <receiver android:name=".Volume" android:permission="android.permission.DUMP" android:exported="true"/>
+        <provider android:name=".Windows" android:authorities="top.andows.home.windows" android:permission="android.permission.DUMP" android:exported="true"/>
+        <activity android:name=".Home" android:directBootAware="true" android:exported="true" android:launchMode="singleTask" android:excludeFromRecents="true" android:stateNotNeeded="true" android:windowSoftInputMode="stateAlwaysHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

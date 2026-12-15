@@ -20,8 +20,103 @@ if(!$failed){throw 'Invalid package accepted'}
 $check=$engine.GetMethod('HasContent',[Reflection.BindingFlags]'NonPublic,Static')
 $sample="Display #8 (activities from top to bottom):`n    * Hist  #1: ActivityRecord{xx}`nDisplay #5 (activities from top to bottom):`n`n"
 if(!$check.Invoke($null,@($sample,'8')) -or $check.Invoke($null,@($sample,'5'))){throw 'Window detection failed'}
+if(!$check.Invoke($null,@($sample.Replace('Hist  #','Hist #'),'8'))){throw 'Android 11 window detection failed'}
 'Empty display detection OK'
 $flags=[Reflection.BindingFlags]'NonPublic,Static'
+$route=$engine.GetMethod('DefaultTarget',$flags)
+foreach($case in @(@($true,$true,$false,$false,28,$false,'Play32'),
+    @($true,$true,$true,$false,28,$false,'Core'),
+    @($true,$false,$false,$true,35,$false,'Core'),
+    @($true,$false,$false,$true,36,$false,'Play64'),
+    @($true,$false,$false,$false,29,$true,'Play64'),
+    @($false,$false,$false,$true,29,$false,'Play64'),
+    @($false,$false,$false,$false,29,$false,'Standard'))){
+    if($route.Invoke($null,[object[]]$case[0..5]).ToString() -ne $case[6]){throw "Wrong automatic target $case"}
+}
+'Android routing by ABI, minimum SDK and Google requirements OK'
+foreach($case in @(@($true,$true,$false,$false,31,$false),@($true,$true,$true,$false,36,$false),
+        @($true,$true,$true,$false,31,$true),@($true,$false,$false,$false,37,$false))){
+    $unsupported=$false
+    try{$null=$route.Invoke($null,[object[]]$case)}catch{$unsupported=$_.Exception.GetBaseException() -is [IO.IOException]}
+    if(!$unsupported){throw "Unsupported ABI and SDK combination incorrectly routed $case"}
+}
+'Unsupported ABI and SDK combinations rejected before download'
+$position=$assembly.GetType('Andows.SidebarPosition')
+$fraction=$position.GetMethod('Fraction',$flags)
+foreach($case in @(@(0,0,24,0.5),@(7,500,24,0.0),@(488,500,24,1.0),@(251,500,24,0.5),@(350,500,24,0.7),@(7,500,0,0.014))){
+    $mapped=$fraction.Invoke($null,[object[]]$case[0..2])
+    if([Math]::Abs($mapped-$case[3]) -gt 0.0001){throw "Wrong sidebar placement $case"}
+}
+$parseLevels=$engine.GetMethod('ParseLevels',$flags)
+$instance=[Reflection.BindingFlags]'Instance,NonPublic'
+foreach($case in @(@(35,100,21,35,50),@(10,15,255,67,100),@(0,15,0,0,0))){
+    $levels=$parseLevels.Invoke($null,@("[V] volume is $($case[0]) in range [0..$($case[1])] ANDOWS_LIGHT=$($case[2])"))
+    if($levels.GetType().GetProperty('Percent',$instance).GetValue($levels) -ne $case[3] -or
+       $levels.GetType().GetField('Brightness',$instance).GetValue($levels) -ne $case[4]){throw "Unexpected media levels $case"}
+}
+'Sidebar snapping, media ranges and brightness curve OK'
+$playRam=$engine.GetMethod('PlayRamBudget',$flags)
+if($playRam.Invoke($null,@(5257,8409)) -ne 3072 -or $playRam.Invoke($null,@(16000,19000)) -ne 4096){throw 'Play VM budget'}
+$key=$entry.GetMethod('ValidKey',$flags)
+foreach($good in 'top.andows.probe1','32+top.andows.probe1','64+top.andows.probe1','15+top.andows.probe1','15+2+top.andows.probe1','15+3+top.andows.probe1','15+132+top.andows.probe1'){
+    if(!$key.Invoke($null,@($good))){throw "Guest key $good"}
+}
+foreach($badKey in '32+../a.b','64+','64+a.b --other','32+64+a.b','99+a.b','mu+a.b','15+../x.y','15+2+../a.b','15+2+2+a.b','32+2+a.b','15+2+','15+1+a.b','15+00+a.b','15+03+a.b','15+9999999999999+a.b','15+-3+a.b'){
+    if($key.Invoke($null,@($badKey))){throw "Bad guest key $badKey"}
+}
+$original=[Activator]::CreateInstance($entry,@('15+top.andows.probe1'))
+$copy=[Activator]::CreateInstance($entry,@('15+2+top.andows.probe1'))
+if($copy.Id -ne $original.Id -or !$copy.IsClone -or $original.IsClone -or $copy.Folder -eq $original.Folder){throw 'Overlapping app entries'}
+$displays="displayId=4, uniqueId='virtual:com.android.shell,2000,andows.2+top.andows.probe1,1' displayId=2, uniqueId='virtual:com.android.shell,2000,andows.top.andows.probe1,0'"
+$match=$engine.GetMethod('AppDisplay',$flags)
+if($match.Invoke($null,@($displays,$copy)).Groups[1].Value -ne '4' -or
+   $match.Invoke($null,@($displays,$original)).Groups[1].Value -ne '2' -or
+   $match.Invoke($null,@($displays.Replace('displayId=2','displayId=0'),$original)).Success){throw 'Window routing failed'}
+$third=[Activator]::CreateInstance($entry,@('15+3+top.andows.probe1'))
+$tenth=[Activator]::CreateInstance($entry,@('15+10+top.andows.probe1'))
+$another=[Activator]::CreateInstance($entry,@('15+2+top.andows.probe2'))
+$extra=$displays+" displayId=17, uniqueId='virtual:com.android.shell,2000,andows.10+top.andows.probe1,4'"
+if($match.Invoke($null,@($extra,$tenth)).Groups[1].Value -ne '17' -or $match.Invoke($null,@($extra,$third)).Success){throw 'Numbered display mismatch'}
+$next=$engine.GetMethod('NextCloneNumber',$flags)
+$entries=[Array]::CreateInstance($entry,5)
+$entries[0]=$original;$entries[1]=$copy;$entries[2]=$third;$entries[3]=$tenth;$entries[4]=$another
+if($next.Invoke($null,@('top.andows.probe1',$entries)) -ne 4 -or $next.Invoke($null,@('top.andows.probe2',$entries)) -ne 3){throw 'Per-package allocation'}
+$entries[1]=$another
+if($next.Invoke($null,@('top.andows.probe1',$entries)) -ne 2){throw 'Free slot not reused'}
+$owner=$engine.GetMethod('CloneIdentity',$flags)
+$profile="  UserInfo{10:AndowsClone:1030} serialNo=14 isPrimary=false parentId=0`n    Type: android.os.usertype.profile.CLONE`n    Has profile owner: false"
+$multiple=$profile+"`n"+$profile.Replace('AndowsClone','AndowsClone3').Replace('CLONE','MANAGED').Replace('10:','12:').Replace('No=14','No=17')
+if($owner.Invoke($null,@($profile,2,10)) -ne '10:14' -or $owner.Invoke($null,@($profile,2,11)) -or
+   $owner.Invoke($null,@($profile.Replace('CLONE','MANAGED'),2,0)) -ne '10:14' -or
+   $owner.Invoke($null,@($profile.Replace('CLONE','MANAGED'),2,10)) -or
+   $owner.Invoke($null,@($multiple,3,12)) -ne '12:17' -or $owner.Invoke($null,@($multiple,4,0)) -or
+   $owner.Invoke($null,@($multiple,3,10))){throw 'Unexpected clone identity'}
+foreach($bad in $profile.Replace('AndowsClone','Work'),$profile.Replace('parentId=0','parentId=2'),$profile.Replace('owner: false','owner: true')){
+    if($owner.Invoke($null,@($bad,2,0))){throw 'Accepted unrelated profile'}
+}
+'Original and clone identity, folder and display routing OK'
+$moved=$engine.GetMethod('MovedTask',$flags)
+$activity="Display #0 (activities from top to bottom):~ * Hist  #1: ActivityRecord{111 u0 com.android.permissioncontroller/.Dialog t54}~ * Hist  #0: ActivityRecord{123 u0 cn.kuwo.player/.Main t54}~Display #3 (activities from top to bottom):~ * Hist  #0: ActivityRecord{aaa u10 cn.kuwo.player/.Main t55}".Replace('~',[char]10)
+if($moved.Invoke($null,@($activity,'cn.kuwo.player',0)) -ne '54' -or $moved.Invoke($null,@($activity,'cn.kuwo.player',10)) -or
+   $moved.Invoke($null,@($activity,'cn.kuwo',0))){throw 'Incorrect moved task detection'}
+$nav=$engine.GetMethod('NativeNavigation',$flags)
+$system="Display: mDisplayId=0 mNavigationBar=Window{d53967c u0 NavigationBar0}"
+if(!$nav.Invoke($null,@($true,$true,$system)) -or $nav.Invoke($null,@($false,$true,$system)) -or
+   $nav.Invoke($null,@($true,$false,"Display: mDisplayId=0")) -or !$nav.Invoke($null,@($true,$true,""))){throw 'Duplicate or missing navigation'}
+$crash=$engine.GetMethod('LaunchCrashed',$flags)
+$event='  1797323175.592   843  4686 I am_crash: [0,843,com.sample.app,952680004,Native crash,Segmentation fault,unknown,0,0]'
+if(!$crash.Invoke($null,@($event,'com.sample.app',1797323175500L,0)) -or
+    $crash.Invoke($null,@($event,'com.sample.app',1797323175500L,10)) -or
+    !$crash.Invoke($null,@($event.Replace('0,843,','10,843,'),'com.sample.app',1797323175500L,10)) -or
+    $crash.Invoke($null,@($event,'com.sample.app',1797323175600L,0)) -or
+    $crash.Invoke($null,@($event,'com.sample',1797323175500L,0)) -or
+    $crash.Invoke($null,@($event.Replace('app,','app:service,'),'com.sample.app',1797323175500L,0))){throw 'Crash scope'}
+$plan=$engine.GetMethod('PlatformPlan',$flags)
+foreach($case in @(@($true,$true,'False','2',$true,'None'),@($false,$false,'False','2',$false,'None'),
+        @($false,$false,'True','2',$false,'Platform'),@($false,$false,'True','1',$true,'Launch'),@($false,$true,'False','1',$false,'None'))){
+    if($plan.Invoke($null,[object[]]$case[0..4]).Repair.ToString() -ne $case[5]){throw "Unsafe platform plan $case"}
+}
+'Navigation, crash detection and hypervisor repair eligibility OK'
 $issue=$engine.GetMethod('StartupIssue',$flags)
 foreach($case in @(
     @('ERROR | Not enough space to create userdata partition','磁盘'),
@@ -48,16 +143,55 @@ foreach($case in @(@(2500,$false,2200,$false),@(11999,$false,10000,$false),@(121
     if($close.Invoke($null,@([double]$case[0],$case[1],[double]$case[2])) -ne $case[3]){throw "Window startup grace $case"}
 }
 $mode=$engine.GetMethod('WindowMode',$flags)
-foreach($case in @(@($false,$false,0),@($false,$true,1),@($true,$false,2),@($true,$true,2))){
-    if($mode.Invoke($null,@($case[0],$case[1])) -ne $case[2]){throw "Window pacing $case"}
+foreach($case in @(@($false,0),@($true,2))){
+    if($mode.Invoke($null,@($case[0])) -ne $case[1]){throw "Window pacing $case"}
 }
-$jar=$assembly.GetManifestResourceStream('andows-screen.jar')
-try {
-    $sha=[Security.Cryptography.SHA256]::Create()
-    $digest=[BitConverter]::ToString($sha.ComputeHash($jar)).Replace('-','')
-    if($digest -ne (Get-FileHash bin\andows-screen.jar).Hash){throw 'Stale Android display server'}
-} finally { $jar.Dispose(); $sha.Dispose() }
-'Startup grace, window pacing and embedded display server OK'
+$playback=$engine.GetMethod('PlaybackOptions',$flags)
+if($playback.Invoke($null,@($false,664,$false)) -notmatch '--max-size=1280 --video-buffer=24' -or
+   $playback.Invoke($null,@($true,1700,$false)) -notmatch '--max-size=1536 --video-buffer=24' -or
+   $playback.Invoke($null,@($false,720,$true)) -ne ''){throw 'Screen encoding budget or game latency'}
+$closeTarget=$engine.GetMethod('PrimaryCloseTarget',$flags)
+$canStop=$engine.GetMethod('CanStopPackage',$flags)
+$front="Display #0 (activities from top to bottom):`n  topResumedActivity=ActivityRecord{125 u0 tv.danmaku.bili/.Main t5}"
+$other="Display #4 (activities from top to bottom):`n  topResumedActivity=ActivityRecord{234 u0 com.other/.Main t6}"
+if($closeTarget.Invoke($null,@("$other`n$front",'org.old')) -ne 'tv.danmaku.bili'){throw 'Wrong primary foreground package'}
+if($closeTarget.Invoke($null,@($other,'org.old')) -or
+   $closeTarget.Invoke($null,@($front.Replace('u0 ','u10 '),'org.old'))){throw 'Wrong display or guest user'}
+$homeActivity=$front.Replace('tv.danmaku.bili','top.andows.home')
+if($closeTarget.Invoke($null,@($homeActivity,'')) -or $closeTarget.Invoke($null,@($homeActivity,'org.player')) -ne 'org.player'){throw 'Home/owner handoff'}
+$apps="package:top.andows.home`npackage:top.andows.input`npackage:org.player`npackage:com.example.game"
+foreach($name in 'top.andows.home','top.andows.input','com.android.settings','org.play','org.player;foo','com.example'){
+    if($canStop.Invoke($null,@($name,$apps))){throw "Protected close target $name"}
+}
+if(!$canStop.Invoke($null,@('org.player',$apps))){throw 'App close target missing'}
+$live=$engine.GetMethod('LiveRecentApps',$flags)
+$history=@'
+  * Recent #0: Task{abcd #15 type=standard A=10054:tv.danmaku.bili}
+    Activities=[]
+  * Recent #1: Task{abcd #2 type=home A=10051:top.andows.home}
+    Activities=[ActivityRecord{d u0 top.andows.home/.Home t2}]
+  * Recent #2: Task{abcd #3 type=standard A=10052:org.player}
+    Activities=[ActivityRecord{e u0 org.player/.Main t3}]
+'@
+if($live.Invoke($null,@($history)) -ne 'org.player'){throw 'Stopped apps must not appear as running tasks'}
+'Playback pacing and app window close targeting OK'
+foreach($resource in 'andows-screen.jar','input.apk'){
+    $stream=$assembly.GetManifestResourceStream($resource)
+    if(!$stream){throw "Missing embedded $resource"}
+    try {
+        $sha=[Security.Cryptography.SHA256]::Create()
+        $digest=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')
+        if($digest -ne (Get-FileHash "bin\$resource").Hash){throw "Stale embedded $resource"}
+    } finally { $stream.Dispose(); $sha.Dispose() }
+}
+$factoryKeyboard=$engine.GetMethod('FactoryKeyboard',$flags)
+foreach($id in 'null','com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME','com.android.inputmethod.latin/.LatinIME','com.google.android.inputmethod.latin/.LatinIME'){
+    if(!$factoryKeyboard.Invoke($null,@($id))){throw "Missing built-in keyboard $id"}
+}
+foreach($id in 'top.andows.input/.Keyboard','org.example/.UserKeyboard','com.android.inputmethod.latin.extra/.Keyboard'){
+    if($factoryKeyboard.Invoke($null,@($id))){throw "Unexpected keyboard override $id"}
+}
+'Startup grace, window pacing, embedded display server and input method OK'
 $ram=$engine.GetMethod('RamBudget',$flags)
 if($ram.Invoke($null,@(15258,6861,25497)) -ne 3584){throw 'Mixed GPU, 16 GB host memory budget'}
 $cores=$engine.GetMethod('CoreBudget',$flags)

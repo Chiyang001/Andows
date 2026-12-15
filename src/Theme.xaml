@@ -83,6 +83,124 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <Style x:Key="Card" TargetType="Border">
+    <Setter Property="Margin" Value="0,0,0,10"/>
+    <Setter Property="Background" Value="White"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="BorderBrush" Value="#E4EDE9"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="17,14"/>
+  </Style>
+  <Style x:Key="Heading" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="#183A32"/>
+  </Style>
+  <Style x:Key="Detail" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Margin" Value="0,4,0,0"/>
+    <Setter Property="Foreground" Value="#60786F"/>
+  </Style>
+  <Style x:Key="Category" TargetType="RadioButton">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="#57726A"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border Name="Tab" Background="Transparent" CornerRadius="10">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#DCEDE6"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Tab" Property="Background" Value="#086C56"/>
+              <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Tab" Property="BorderBrush" Value="#33B693"/>
+              <Setter TargetName="Tab" Property="BorderThickness" Value="2"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Switch" TargetType="CheckBox">
+    <Setter Property="HorizontalAlignment" Value="Right"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border Name="Track" CornerRadius="12" Width="44" Height="24" Background="#A2B3AE" Padding="3">
+            <Ellipse Name="Knob" HorizontalAlignment="Left" Fill="White" Width="18" Height="18"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Track" Property="Background" Value="#08775D"/>
+              <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value="0.84"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Track" Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Choice" TargetType="ComboBox">
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Foreground" Value="#173D34"/>
+    <Setter Property="Margin" Value="0,5,0,0"/>
+    <Setter Property="Height" Value="35"/>
+    <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <ToggleButton Focusable="False" Cursor="Hand" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border Name="Box" Background="#F5F9F7" BorderBrush="#DCEAE4" BorderThickness="1" CornerRadius="9">
+                    <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Data="M0,0 L4,4 8,0" Stroke="#427264" StrokeThickness="1.45" StrokeLineJoin="Round"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#74B29F"/></Trigger>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#16836A"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center" Margin="12,0,27,0" IsHitTestVisible="False"/>
+            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+              <Border MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="215" Background="White" BorderThickness="1" BorderBrush="#CFE1DB" Margin="0,3" CornerRadius="10" Padding="4">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ItemContainerStyle">
+      <Setter.Value>
+        <Style TargetType="ComboBoxItem">
+          <Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ComboBoxItem">
+                <Border Name="Cell" CornerRadius="6" Padding="9,7" Background="Transparent"><ContentPresenter/></Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Cell" Property="Background" Value="#EFF6F3"/></Trigger>
+                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Cell" Property="Background" Value="#DAF3E9"/><Setter Property="Foreground" Value="#08644F"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="ActionMenu" TargetType="ContextMenu">
     <Setter Property="Padding" Value="5"/>
     <Setter Property="HasDropShadow" Value="True"/>
