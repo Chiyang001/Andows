@@ -40,10 +40,11 @@ namespace Andows {
         }
         internal static Diagnostic DiagnoseHost(){
 #if CORE
+            if(!SharedHost.NativeX64)return new Diagnostic{Message=SharedHost.Message(SharedHost.Result(HostStep.Unsupported))};
             if(!Provision.CoreReady)return new Diagnostic{Message="Android 15 引擎文件不完整，请重新运行内置版安装包。"};
             if(Wmi("Win32_ComputerSystem","HypervisorPresent")!="True" && Wmi("Win32_Processor","VirtualizationFirmwareEnabled")=="False")
                 return PlatformPlan(false,false,"False","",false);
-            if(!HostInstalled)return new Diagnostic{Repair=Fix.Host,Message="Android 15 缺少系统虚拟化驱动或服务。是否以管理员权限安装共享组件？"};
+            if(!HostInstalled)return new Diagnostic{Repair=Fix.Host,Message=HostPrompt};
             if(!Provision.PlayRuntimeReady)return new Diagnostic{Message="Android 15 文件、虚拟化驱动和服务已安装。打开应用时会自动启动设备。"};
 #endif
             string accel=Run(Emulator,"-accel-check",12000);
@@ -98,9 +99,11 @@ namespace Andows {
                 string message=plan.Message;
                 if(MessageBox.Show(owner,message,"安卓环境检测",repair?MessageBoxButton.YesNo:MessageBoxButton.OK,
                     MessageBoxImage.Information,repair?MessageBoxResult.No:MessageBoxResult.OK)==MessageBoxResult.Yes){
-                    if(button!=null)button.Content="正在启用";
+                    if(button!=null)button.Content=plan.Repair==Engine.Fix.Host?"正在修复":"正在启用";
                     await Task.Run(()=>Engine.RepairHost(plan.Repair));
-                    MessageBox.Show(owner,"已完成操作。请保存工作，重启 Windows 后再次打开 Andows。","安卓环境");
+                    MessageBox.Show(owner,plan.Repair==Engine.Fix.Host?
+                        "已确认虚拟化服务和驱动注册完成。请启动 Android 桌面。如仍无法启动，请重启 Windows 后再试。":
+                        "已完成操作。请保存工作，重启 Windows 后再次打开 Andows。","安卓环境");
                 }
             }catch(System.ComponentModel.Win32Exception e){
                 if(e.NativeErrorCode!=1223)Error(e);

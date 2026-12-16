@@ -16,15 +16,8 @@ if($Core){
     & .\installer\runtime.ps1 -ScreenOnly
     New-Item -ItemType Directory -Force bin |Out-Null
     & .\tools\icon.ps1
-    if($ReuseCore){
-        foreach($pair in @(@('core.zip','core.sha256'),@('core-support.exe','core-support.sha256'))){
-            if((Get-FileHash -LiteralPath ".cache\$($pair[0])").Hash -ne (Get-Content -LiteralPath ".cache\$($pair[1])" -Raw).Trim()){
-                throw "Invalid cached payload $($pair[0])"
-            }
-        }
-    }else{
-        & .\installer\package-core.ps1 -Source $CoreSource -MakeNSIS $MakeNSIS
-    }
+    if(!$ReuseCore){ & .\installer\package-core.ps1 -Source $CoreSource }
+    & .\installer\build-support.ps1
     & .\build.ps1 -Core
 }elseif($Online){
     $options+='/DONLINE'

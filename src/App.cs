@@ -196,7 +196,7 @@ namespace Andows {
 #if CORE
             Engine.ConfirmHost=()=>{
                 bool consent=window.Dispatcher.Invoke(new Func<bool>(()=>MessageBox.Show(window,
-                    "首次运行需要安装 Windows 虚拟化驱动和服务。这些共享组件将安装在系统盘，安卓系统和应用数据仍保存在所选目录。\n\n现在以管理员权限安装吗？",
+                    Engine.HostPrompt,
                     "Andows 虚拟化支持",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes));
                 if(!consent)throw new OperationCanceledException();
             };

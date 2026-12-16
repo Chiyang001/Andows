@@ -9,7 +9,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
-using Microsoft.Win32;
 
 namespace Andows {
     internal static partial class Engine {
@@ -22,21 +21,14 @@ namespace Andows {
         static string CoreExe {get{return Path.Combine(Data,CoreRelative);}}
         static string CorePid {get{return Path.Combine(CoreRoot,"device.pid");}}
         static bool CoreRunning {get{return Instances(CoreExe).Length>0;}}
-        internal static bool HostInstalled {
-            get{
-                const string hive=@"HKEY_LOCAL_MACHINE\";
-                var path=Registry.GetValue(hive+@"SOFTWARE\Classes\CLSID\{50859a2f-a5dd-4fcd-b107-ff2a37b33e4a}\LocalServer32","","") as string;
-                var driver=Registry.GetValue(hive+@"SYSTEM\CurrentControlSet\Services\MuMuNxSup","ImagePath","") as string;
-                if(String.IsNullOrEmpty(path)||String.IsNullOrEmpty(driver))return false;
-                string server=path.Trim('"');
-                if(driver.StartsWith(@"\??\"))driver=driver.Substring(4);
-                return File.Exists(server) && File.Exists(driver) && File.Exists(Path.Combine(Path.GetDirectoryName(server),"VBoxC.dll"));
-            }
-        }
+        internal static bool HostInstalled {get{return SharedHost.Installed;}}
+        internal const string HostPrompt="Android 15 需要补齐 Windows 虚拟化服务或驱动。Andows 会先校验已有文件，再补注册或安装缺失的组件。共享组件位于系统盘，安卓应用和数据仍保留在所选目录。\n\n现在以管理员权限继续吗？";
         internal static Action ConfirmHost;
         internal static void InstallHost(){
+            if(!SharedHost.NativeX64)throw new PlatformNotSupportedException(SharedHost.Message(SharedHost.Result(HostStep.Unsupported)));
             if(HostInstalled)return;
             var helper=Path.Combine(Path.GetDirectoryName(Desktop.Exe),"AndowsSupport.exe");
+            if(!File.Exists(helper))throw new IOException("缺少虚拟化支持组件，请重新运行 Andows 安装包。");
             using(var stream=File.OpenRead(helper)){
                 using(var sha=SHA256.Create())
                     if(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","")!=Provision.Pin("core-support"))
@@ -45,8 +37,12 @@ namespace Andows {
                     WorkingDirectory=Environment.SystemDirectory,WindowStyle=ProcessWindowStyle.Hidden})){
                     p.WaitForExit();
                     Log("虚拟化支持组件退出码 "+p.ExitCode);
-                    if(p.ExitCode==2)throw new IOException("已存在其他版本的虚拟化组件，已保留原文件。请先修复已有组件。");
-                    if(p.ExitCode!=0 || !HostInstalled)throw new IOException("虚拟化支持组件未能完成安装，请重启 Windows 后再次检测。");
+                    if(p.ExitCode!=0){
+                        string reason=SharedHost.Message(p.ExitCode);
+                        Log("虚拟化支持组件 "+reason);
+                        throw new IOException(reason);
+                    }
+                    if(!HostInstalled)throw new IOException("虚拟化服务或驱动未就绪。请重启 Windows 后运行「检测与修复」。");
                 }
             }
         }
@@ -219,11 +215,13 @@ namespace Andows {
             if(result.Contains("Error:")||result.Contains("Exception"))throw new IOException("未能打开 Andows 桌面。");
         }
         static void BootCore(Action<string> status){
+            if(!SharedHost.NativeX64)throw new PlatformNotSupportedException(SharedHost.Message(SharedHost.Result(HostStep.Unsupported)));
             if(!Provision.CoreReady)throw new IOException("Android 15 文件不完整，请重新运行 Andows 内置版安装包。");
             CheckCoreServer();
             if(!HostInstalled){
                 if(ConfirmHost==null)throw new IOException("请在 Andows 设置中准备虚拟化组件。");
                 ConfirmHost();
+                status("正在校验并准备虚拟化组件");
                 InstallHost();
             }
             var process=CoreProcess();
