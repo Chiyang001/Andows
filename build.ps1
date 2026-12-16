@@ -25,9 +25,14 @@ if($Core -and (!(Test-Path bin\home.apk) -or (Get-ChildItem src\home\*,tools\hom
 $net="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $refs=@("WPF\WindowsBase","WPF\PresentationFramework","WPF\PresentationCore","System.Xaml","System.IO.Compression","System.IO.Compression.FileSystem","Microsoft.CSharp","System.Drawing") | ForEach-Object {"/reference:$net\$_.dll"}
 $refs+='/resource:installer\play-blocks.txt,play-blocks.txt'
+$refs+='/resource:installer\cn-nodes.txt,cn-nodes.txt'
 $refs+='/resource:bin\input.apk,input.apk'
 $refs+=@("/reference:$net\System.Web.Extensions.dll","/reference:$net\System.Management.dll","/reference:$net\System.Windows.Forms.dll")
 if($Online){$refs+=@('/define:ONLINE','/resource:installer\archives.txt,archives.txt','/resource:installer\blocks.txt,blocks.txt')}
+if($Online -and !$Core){
+    & .\installer\runtime.ps1 -ScreenOnly
+    $refs+='/resource:.cache\scrcpy.zip,scrcpy.zip'
+}
 if($Win7){$refs+='/define:WIN7'}
 if($Core){$refs+=@('/define:CORE','/resource:.cache\core.sha256,core.sha256','/resource:.cache\core-support.sha256,core-support.sha256','/resource:installer\core.json,core.json','/resource:bin\home.apk,home.apk')}
 $ui = Get-ChildItem src -File | Where-Object { $_.Extension -in '.xaml','.png' } | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }

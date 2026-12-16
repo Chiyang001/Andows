@@ -210,7 +210,7 @@ namespace Andows {
 #if CORE
                 (Provision.PlayRuntimeReady?"":"首次还需约 435 MiB 的运行组件。\n")+
 #endif
-                "需从 Google 下载约 "+(modern?"1.79":"1.31")+" GiB 系统镜像，支持断点续传。应用和账号数据与原环境分开保存。现在下载吗？",
+                "需从国内镜像下载约 "+(modern?"1.79":"1.31")+" GiB 系统镜像，支持多线程下载和断点续传。应用和账号数据与原环境分开保存。现在下载吗？",
                 "Google Play 环境",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes));
             try{
                 await Task.Run(()=>Engine.Execute(action,arg,s=>window.Dispatcher.BeginInvoke(new Action(()=>SetStatus(s)))));
@@ -234,7 +234,7 @@ namespace Andows {
         }
         static bool ConfirmEnvironment(){
 #if ONLINE
-            return MessageBox.Show("需要下载约 1.89 GiB 安卓组件。将从 Google、GitHub 和 SourceForge 自动选择线路，支持断点续传。请在安装盘预留至少 16 GB 空间。\n\n环境目录  "+Engine.Data+"\n\n现在开始下载吗？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes;
+            return MessageBox.Show("需要从国内镜像下载约 1.88 GiB 安卓组件，支持多线程下载和断点续传。请在安装盘预留至少 16 GB 空间。\n\n环境目录  "+Engine.Data+"\n\n现在开始下载吗？","Andows",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes;
 #else
             MessageBox.Show("未找到完整的安卓环境，请重新运行 Andows 离线安装包。","Andows",MessageBoxButton.OK,MessageBoxImage.Warning);
             return false;

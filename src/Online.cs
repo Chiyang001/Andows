@@ -11,44 +11,89 @@ using System.Threading.Tasks;
 
 namespace Andows {
     internal static partial class Provision {
-        const int Block=4*1024*1024, Workers=12;
+        const int Block=4*1024*1024, Workers=24;
         internal static Action<long,long,double> Progress;
+        static readonly string[] Nodes=Manifest("cn-nodes.txt").Select(row=>row[0]).Distinct().ToArray();
 
-        // Keep connections alive across blocks. The first requests sample independent
-        // sources in parallel; later blocks prefer fast, healthy connections.
+        // Only literal mainland CDN endpoints are dialled. The TLS/HTTP virtual host
+        // selects a catalogue on that same endpoint. It is never a DNS fallback.
+        static HttpWebRequest RangeRequest(string address,string file,long start,long end){
+            IPAddress ip;
+            if(!Nodes.Contains(address) || !IPAddress.TryParse(address,out ip) ||
+                ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork || ip.ToString()!=address)
+                throw new InvalidDataException("无效的国内镜像节点。");
+            switch(file){
+                case "emulator-windows_x64-16970787.zip":
+                case "sys-img/google_apis/x86_64-34_r14.zip":
+                case "sys-img/google_apis_playstore/x86_64-30_r10-windows.zip":
+                case "sys-img/google_apis_playstore/x86_64-36_r07.zip":break;
+                default:throw new InvalidDataException("未知的国内镜像文件。");
+            }
+            // The China catalogue lists the API 30 Windows ZIP but answers 404.
+            // Its alternate virtual host serves that ZIP on the same China CDN.
+            string site=file.EndsWith("/x86_64-30_r10-windows.zip",StringComparison.Ordinal)?"dl.google.com":"googledownloads.cn";
+            var uri=new UriBuilder(Uri.UriSchemeHttps,address,443,"/android/repository/"+file).Uri;
+            var request=(HttpWebRequest)WebRequest.Create(uri);
+            request.Proxy=null;
+            request.Host=site;
+            request.ConnectionGroupName="Andows-"+site;
+            request.AllowAutoRedirect=false;
+            request.KeepAlive=true;
+            request.ServicePoint.ConnectionLimit=8;
+            request.Timeout=9500;
+            request.ReadWriteTimeout=12000;
+            request.UserAgent="Andows/"+typeof(Provision).Assembly.GetName().Version.ToString(3);
+            request.Headers[HttpRequestHeader.AcceptEncoding]="identity";
+            request.AddRange(start,end);
+            return request;
+        }
+
+        static HttpWebResponse OpenRange(string address,string file,long start,long end,long total){
+            var request=RangeRequest(address,file,start,end);
+            HttpWebResponse response;
+            try{response=(HttpWebResponse)request.GetResponse();}
+            catch(WebException ex){if(ex.Response!=null)ex.Response.Dispose();throw;}
+            if(response.StatusCode==HttpStatusCode.PartialContent &&
+               response.Headers[HttpResponseHeader.ContentRange]=="bytes "+start+"-"+end+"/"+total &&
+               (response.ContentLength<0 || response.ContentLength==end-start+1))return response;
+            using(response)throw new InvalidDataException("国内镜像分段响应不匹配，HTTP "+(int)response.StatusCode);
+        }
+
         sealed class Sources {
-            readonly string[] urls;
-            readonly double[] speed;
-            readonly long[] retryAfter;
+            readonly double[] speed=new double[Nodes.Length];
+            readonly int[] active=new int[Nodes.Length];
+            readonly long[] retryAfter=new long[Nodes.Length];
             readonly Stopwatch clock=Stopwatch.StartNew();
             int next;
-            internal Sources(string origin){
-                urls=origin.StartsWith("https://dl.google.com/",StringComparison.Ordinal)?
-                    new[]{origin,origin.Replace("dl.google.com/","dl-ssl.google.com/"),origin.Replace("dl.google.com/","redirector.gvt1.com/edgedl/")}:
-                    new[]{origin,"https://sourceforge.net/projects/scrcpy.mirror/files/v5.1/scrcpy-win64-v5.1.zip/download"};
-                speed=new double[urls.Length];retryAfter=new long[urls.Length];
-            }
-            internal string Pick(HashSet<string> tried){
+            // Each first sample is a useful range. Then favour faster nodes with
+            // fewer active requests. Failed nodes cool down across all workers.
+            internal int Pick(HashSet<int> tried){
                 lock(speed){
-                    if(tried.Count==urls.Length)tried.Clear();
-                    int best=-1;
-                    for(int i=0;i<urls.Length;i++){
-                        int n=(next+i)%urls.Length;
-                        if(tried.Contains(urls[n]))continue;
-                        if(best<0 || retryAfter[n]<retryAfter[best] ||
-                           (retryAfter[n]==retryAfter[best] && speed[n]>speed[best]))best=n;
+                    for(int pass=0;pass<2;pass++){
+                        int best=-1;
+                        double priority=-1;
+                        for(int i=0;i<Nodes.Length;i++){
+                            int n=(next+i)%Nodes.Length;
+                            if(tried.Contains(n) || retryAfter[n]>clock.ElapsedMilliseconds)continue;
+                            double score=(speed[n]>0?speed[n]:8*1024*1024.0)/(active[n]+1);
+                            if(best<0 || score>priority){priority=score;best=n;}
+                        }
+                        if(best>=0){
+                            next=(best+1)%Nodes.Length;
+                            active[best]++;
+                            tried.Add(best);
+                            return best;
+                        }
+                        tried.Clear();
                     }
-                    next=(best+1)%urls.Length;
-                    tried.Add(urls[best]);
-                    return urls[best];
+                    return -1;
                 }
             }
-            internal void Report(string url,double rate){
+            internal void Report(int node,double rate){
                 lock(speed){
-                    int i=Array.IndexOf(urls,url);
-                    speed[i]=rate<=0 || speed[i]==0?rate:(speed[i]+rate)/2;
-                    retryAfter[i]=rate>0?0:clock.ElapsedMilliseconds+30000;
-                    for(int k=0;k<urls.Length;k++)if(retryAfter[k]<=clock.ElapsedMilliseconds)retryAfter[k]=0;
+                    active[node]--;
+                    speed[node]=rate<=0 || speed[node]==0?rate:speed[node]*.65+rate*.35;
+                    retryAfter[node]=rate>0?0:clock.ElapsedMilliseconds+30000;
                 }
             }
         }
@@ -76,76 +121,61 @@ namespace Andows {
             }
         }
 
-        static HttpWebResponse OpenRange(string url,long start,long end,long total){
-            Uri uri=new Uri(url);
-            for(int redirect=0;redirect<=6;redirect++){
-                if(uri.Scheme!=Uri.UriSchemeHttps)throw new InvalidDataException("下载地址必须使用 HTTPS。");
-                var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.AllowAutoRedirect=false;
-                request.ServicePoint.ConnectionLimit=Workers;
-                request.Timeout=15000;
-                request.ReadWriteTimeout=15000;
-                request.UserAgent="Andows/"+typeof(Provision).Assembly.GetName().Version.ToString(3);
-                request.Headers[HttpRequestHeader.AcceptEncoding]="identity";
-                request.AddRange(start,end);
-                HttpWebResponse response;
-                try{response=(HttpWebResponse)request.GetResponse();}
-                catch(WebException ex){if(ex.Response!=null)ex.Response.Close();throw;}
-                if(response.StatusCode==HttpStatusCode.PartialContent &&
-                   response.Headers[HttpResponseHeader.ContentRange]=="bytes "+start+"-"+end+"/"+total &&
-                   (response.ContentLength<0 || response.ContentLength==end-start+1))return response;
-                using(response){
-                    int code=(int)response.StatusCode;
-                    string location=response.Headers[HttpResponseHeader.Location];
-                    if(code<300 || code>=400 || String.IsNullOrWhiteSpace(location))
-                        throw new InvalidDataException("下载分段响应不匹配，HTTP "+code);
-                    uri=new Uri(uri,location);
-                }
-            }
-            throw new InvalidDataException("下载重定向过多。");
-        }
-
         static bool ValidBlock(string path,long size,string expected){
             if(!File.Exists(path)||new FileInfo(path).Length!=size)return false;
             using(var sha=SHA256.Create())
             using(var input=File.OpenRead(path))return Convert.ToBase64String(sha.ComputeHash(input))==expected;
         }
 
-        static void FetchBlock(string path,Sources sources,long start,long end,long total,string hash,Meter meter){
-            var tried=new HashSet<string>();
+        static void FetchBlock(string path,Sources sources,string file,long start,long end,long total,string hash,Meter meter){
+            var tried=new HashSet<int>();
             string temp=path+".tmp";
-            byte[] buffer=new byte[65536];
-            for(int attempt=0;attempt<5;attempt++){
-                string url=sources.Pick(tried);
-                long count=0;
-                var timer=Stopwatch.StartNew();
-                try{
-                    using(var response=OpenRange(url,start,end,total))
-                    using(var input=response.GetResponseStream())
-                    using(var output=File.Create(temp)){
-                        int n;
-                        while((n=input.Read(buffer,0,buffer.Length))>0){
-                            if(count+n>end-start+1)throw new InvalidDataException("分段过长");
-                            output.Write(buffer,0,n);
-                            count+=n;
-                            meter.Add(n,true);
-                            if(timer.ElapsedMilliseconds>120000)throw new WebException("分段传输超时");
-                        }
+            byte[] buffer=new byte[128*1024];
+            long count=0;
+            try{
+                using(var output=File.Create(temp)){
+                    for(int attempt=0;attempt<Nodes.Length+2;attempt++){
+                        int node=sources.Pick(tried);
+                        if(node<0)break;
+                        long before=count;
+                        var timer=Stopwatch.StartNew();
+                        double rate=0;
+                        try{
+                            using(var response=OpenRange(Nodes[node],file,start+count,end,total))
+                            using(var input=response.GetResponseStream()){
+                                while(count<end-start+1){
+                                    int n=input.Read(buffer,0,(int)Math.Min(buffer.Length,end-start+1-count));
+                                    if(n==0)throw new EndOfStreamException();
+                                    output.Write(buffer,0,n);
+                                    count+=n;
+                                    meter.Add(n,true);
+                                    if(count<end-start+1 && timer.ElapsedMilliseconds>90000)
+                                        throw new WebException("分段传输超时");
+                                }
+                            }
+                            output.Flush();
+                            output.Position=0;
+                            using(var sha=SHA256.Create())
+                                if(Convert.ToBase64String(sha.ComputeHash(output))!=hash)
+                                    throw new InvalidDataException("分段校验失败");
+                            rate=(count-before)/Math.Max(.001,timer.Elapsed.TotalSeconds);
+                            break;
+                        }catch(Exception e){
+                            if(!(e is WebException || e is IOException || e is InvalidDataException))throw;
+                            if(count==end-start+1 || e is InvalidDataException){
+                                meter.Add(-count,false);
+                                count=0;
+                                output.SetLength(0);
+                                output.Position=0;
+                            }
+                            Engine.Log("国内镜像重试 "+Nodes[node]+" "+file+" "+(start+count)+" "+e.GetType().Name);
+                        }finally{sources.Report(node,rate);}
                     }
-                    if(!ValidBlock(temp,end-start+1,hash))throw new InvalidDataException("分段校验失败");
-                    File.Delete(path);
-                    File.Move(temp,path);
-                    sources.Report(url,count/Math.Max(.001,timer.Elapsed.TotalSeconds));
-                    return;
-                }catch(Exception e){
-                    if(!(e is WebException || e is IOException || e is InvalidDataException))throw;
-                    meter.Add(-count,false);
-                    sources.Report(url,0);
-                    Engine.Log("分段重试 "+new Uri(url).Host+" "+start+" "+e.GetType().Name);
-                    if(attempt<4)Thread.Sleep(200*(attempt+1));
-                }finally{File.Delete(temp);}
-            }
-            throw new IOException("下载中断。已保留校验通过的分段，请检查网络和磁盘空间后重新打开。");
+                }
+                if(count!=end-start+1)throw new IOException("国内镜像暂时不可用。已保留校验通过的分段，请检查网络或磁盘空间，稍后重试。");
+                File.Delete(path);
+                File.Move(temp,path);
+            }finally{File.Delete(temp);}
         }
 
         static string[][] Manifest(string resource){
@@ -154,15 +184,32 @@ namespace Andows {
         }
 
 #if ONLINE
+        static void InstallBundledScreen(string data){
+            string root=Path.Combine(data,"engine");
+            if(Components[0].Valid(root))return;
+#if CORE
+            throw new IOException("缺少内置窗口组件，请重新运行 Andows 安装包。");
+#else
+            string dir=Path.Combine(data,"downloads",Components[0].Hash);
+            Directory.CreateDirectory(dir);
+            string archive=Path.Combine(dir,"scrcpy.zip");
+            try{
+                using(var source=typeof(Provision).Assembly.GetManifestResourceStream("scrcpy.zip"))
+                using(var target=File.Create(archive))source.CopyTo(target);
+                Extract(Components[0],dir,root);
+            }finally{File.Delete(archive);}
+#endif
+        }
         static void DownloadMissing(string data,Action<string> status){
-            Download(data,status,Components,Manifest("archives.txt"),"blocks.txt");
+            InstallBundledScreen(data);
+            Download(data,status,Components,Manifest("archives.txt").Where(row=>row[2]!="bundled").ToArray(),"blocks.txt");
             SupportFiles(data,Path.Combine(data,"engine"));
         }
 #endif
         static void Download(string data,Action<string> status,Part[] components,string[][] archives,string blocks){
             string root=Path.Combine(data,"engine");
             var jobs=archives.Select(f=>new {
-                Part=components.Single(c=>c.Archive==f[0]),Length=long.Parse(f[1]),Url=f[2]
+                Part=components.Single(c=>c.Archive==f[0]),Length=long.Parse(f[1]),File=f[2]
             }).Where(j=>!j.Part.Valid(root)).ToArray();
             if(jobs.Length==0)return;
             bool screenOnly=jobs.All(j=>j.Part==Components[0]);
@@ -182,14 +229,18 @@ namespace Andows {
                     string[] paths=Enumerable.Range(0,count).Select(i=>archive+"."+i+".part").ToArray();
                     string[] expected=hashes[part.Archive];
                     if(expected.Length!=count)throw new InvalidDataException("分段清单与组件不匹配。");
-                    var sources=new Sources(job.Url);
-                    status("正在下载"+label);
+                    var sources=new Sources();
+                    status("正在从国内镜像下载"+label);
                     meter.Add(0,false,true);
-                    Parallel.For(0,count,new ParallelOptions{MaxDegreeOfParallelism=Workers},i=>{
-                        long start=(long)i*Block,end=Math.Min(job.Length,start+Block)-1;
-                        if(ValidBlock(paths[i],end-start+1,expected[i]))meter.Add(end-start+1,false);
-                        else FetchBlock(paths[i],sources,start,end,job.Length,expected[i],meter);
-                    });
+                    try{
+                        Parallel.For(0,count,new ParallelOptions{MaxDegreeOfParallelism=Workers},i=>{
+                            long start=(long)i*Block,end=Math.Min(job.Length,start+Block)-1;
+                            if(ValidBlock(paths[i],end-start+1,expected[i]))meter.Add(end-start+1,false);
+                            else FetchBlock(paths[i],sources,job.File,start,end,job.Length,expected[i],meter);
+                        });
+                    }catch(AggregateException e){
+                        throw e.Flatten().InnerExceptions[0];
+                    }
                     meter.Add(0,false,true);
                     status("正在校验并解压"+label);
                     try{

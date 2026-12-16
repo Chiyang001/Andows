@@ -11,7 +11,7 @@ namespace Andows {
     // Online and offline use the same verifier. Win7 has a separate set of pins.
     internal static partial class Provision {
 #if ONLINE
-        internal const string Missing="首次打开应用时需下载约 1.89 GiB 组件";
+        internal const string Missing="首次打开应用时需从国内镜像下载约 1.88 GiB 组件";
 #else
         internal const string Missing="请运行离线安装包以准备安卓环境";
 #endif
@@ -55,7 +55,7 @@ namespace Andows {
 #if ONLINE
             if(!ScreenReady){
                 if(Engine.Running)throw new IOException("请先关闭安卓环境，再修复窗口组件。");
-                Download(Engine.Data,status,new[]{Components[0]},Manifest("archives.txt").Where(a=>a[0]=="scrcpy.zip").ToArray(),"blocks.txt");
+                InstallBundledScreen(Engine.Data);
             }
 #endif
             if(!ScreenReady)throw new IOException("缺少窗口组件，请使用在线安装包准备。");
@@ -99,9 +99,9 @@ namespace Andows {
             SupportFiles(Engine.Data,Engine.Root);
             if(part.Valid(Engine.Root))return;
 #endif
-            string url="https://dl.google.com/android/repository/sys-img/google_apis_playstore/"+
+            string file="sys-img/google_apis_playstore/"+
                 (modern?"x86_64-36_r07.zip":"x86_64-30_r10-windows.zip");
-            Download(Engine.Data,status,new[]{part},new[]{new[]{part.Archive,modern?"1924689206":"1404405641",url}},"play-blocks.txt");
+            Download(Engine.Data,status,new[]{part},new[]{new[]{part.Archive,modern?"1924689206":"1404405641",file}},"play-blocks.txt");
         }
         // The SHA-256-pinned system image archives have extra ZIP64 fields for
         // system.img, even though the legacy offset is also present. Framework

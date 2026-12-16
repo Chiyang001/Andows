@@ -29,7 +29,7 @@ ManifestDPIAware true
 !define APP "..\bin\online\Andows.exe"
 !define EDITION "在线"
 !define VARIANT "Online"
-!define PAYLOAD "轻量版仅安装主程序。首次打开 APK 时，经你确认后下载约 1.89 GiB 的 Android 14 运行组件。已有完整环境可直接复用。"
+!define PAYLOAD "轻量版内置窗口组件。首次打开 APK 时，经你确认后从国内镜像下载约 1.88 GiB 的 Android 14 运行组件。已有完整环境可直接复用。"
 !define MAIN_DESC "安装主程序与开始菜单入口。首次运行安卓应用时按需联网下载组件。"
 !else
 !define APP "..\bin\Andows.exe"
