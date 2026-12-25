@@ -16,12 +16,10 @@ namespace Andows {
         readonly Forms.Timer timer;
         readonly EventWaitHandle quit;
         readonly Forms.ApplicationContext context;
-        readonly BossKey bossKey;
         bool closing;
 
         internal Tray(){
             Forms.Application.EnableVisualStyles();
-            bossKey=new BossKey();
             context=new Forms.ApplicationContext();
             quit=new EventWaitHandle(false,EventResetMode.AutoReset,Engine.SessionName("Quit"));
             using(var stream=typeof(Tray).Assembly.GetManifestResourceStream("Andows.ico"))
@@ -29,7 +27,6 @@ namespace Andows {
             menu=new Forms.ContextMenuStrip{ShowImageMargin=false};
             menu.Items.Add("打开 Andows",null,(s,e)=>Open(""));
             menu.Items.Add("启动 Android 桌面",null,(s,e)=>Open("--desktop"));
-            menu.Items.Add("隐藏 / 恢复所有窗口",null,(s,e)=>Engine.ToggleWindows());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出 Andows",null,(s,e)=>RequestExit()).ToolTipText="关闭所有 Andows 窗口和后台安卓设备";
             icon=new Forms.NotifyIcon{Icon=mark,Text="Andows · 正在后台运行",ContextMenuStrip=menu,Visible=true};
@@ -44,7 +41,6 @@ namespace Andows {
         void Open(string args){
             if(closing)return;
             try{
-                Engine.RestoreWindows();
                 if(args=="" && Engine.ActivateLauncher())return;
                 Process.Start(Desktop.Exe,args).Dispose();
             }catch(Exception e){
@@ -57,7 +53,6 @@ namespace Andows {
                 if(closing)return;
                 if(quit.WaitOne(0)){
                     closing=true;
-                    Engine.RestoreWindows();
                     menu.Enabled=false;
                     icon.Text="Andows · 正在关闭安卓设备";
                     try{
@@ -76,8 +71,6 @@ namespace Andows {
             Forms.Application.Run(context);
         }
         public void Dispose(){
-            bossKey.Dispose();
-            Engine.RestoreWindows();
             icon.Visible=false;
             icon.Dispose();mark.Dispose();menu.Dispose();
             timer.Dispose();quit.Dispose();context.Dispose();

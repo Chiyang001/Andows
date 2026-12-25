@@ -11,16 +11,14 @@ foreach($pair in @(@('core.zip','core.sha256'),@('core-support.exe','core-suppor
     if((Get-FileHash ".cache\$($pair[0])").Hash -ne (Read-BundledText $pair[1])){throw "Mismatched $($pair[0])"}
 }
 $config=(Read-BundledText 'core.json')|ConvertFrom-Json
-if($config.product.name -ne 'AndowsPlayer' -or $config.product.product -ne 'Andows' -or $config.product.install_dir -ne '@ROOT@'){throw 'Engine isolation'}
-if(@($config.exe_name.PSObject.Properties.Name | Where-Object {$_ -notin 'player','nx_device'}).Count){throw 'Unexpected launcher entry'}
+if($config.product.name -ne 'AndowsPlayer' -or $config.product.install_dir -ne '@ROOT@'){throw 'Engine isolation'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive=[IO.Compression.ZipFile]::OpenRead((Resolve-Path .cache\core.zip).Path)
 try{
     foreach($entry in $archive.Entries){
         $path=$entry.FullName.Replace('\','/')
         if($path -notmatch '^android15/nx_device/15\.0/(device|hypervisor|shell|vms/AndowsPlayer-15\.0-base)/' -or
-            $path -match '(^|/)\.\./|mumu-cli|MuMuNxMain|customer_config|\.log$|\.db$|\.nemu$|\.apk$|\.jks$' -or
-            $path -match '/shell/(CefView|resources|lua)/|/(NxCleaner|NxCrash)Resource\.rcc$|\.(reg|lnk|url)$'){throw "Unexpected payload $path"}
+            $path -match '(^|/)\.\./|mumu-cli|MuMuNxMain|customer_config|\.log$|\.db$|\.nemu$|\.apk$|\.jks$'){throw "Unexpected payload $path"}
     }
     foreach($item in 'shell/MuMuNxDevice.exe','hypervisor/VBoxVMM.dll','device/libRenderer.dll','vms/AndowsPlayer-15.0-base/system.vdi'){
         if(!$archive.GetEntry("android15/nx_device/15.0/$item")){throw "Missing $item"}

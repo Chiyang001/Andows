@@ -254,8 +254,6 @@ namespace Andows {
                         var store=action=="store"?PreferredStore():action=="store32"?Guest.Play32:Guest.Play64;
                         item=new Entry(Entry.KeyFor(store,Store));
                     }else if(action!="warm" && action!="warm-large")item=new Entry(arg);
-                    if(item!=null && item.FactoryEntry && action!="remove")
-                        throw new IOException("这是已移除的预装组件，请从「我的应用」打开其他应用。");
                     current=item!=null?item.Target:action=="warm-large"?Guest.Large:CoreEdition?Guest.Core:Guest.Standard;
                     Boot(status);Touch();
                     if(current!=Guest.Core && action!="remove")PrepareKeyboard();
@@ -442,7 +440,7 @@ namespace Andows {
                         var match=AppDisplay(state,item);
                         if(match.Success && (HasContent(state,match.Groups[1].Value) || RestoreWindowTask(state,item,old,match.Groups[1].Value))){
                             File.WriteAllText(pidFile,pid.ToString());
-                            item.AutoLink();
+                            try{item.Link();}catch(Exception ex){Log(ex.Message);}
                             Taskbar.Apply(old.MainWindowHandle,item);
                             AttachControls(item,old,false);
                             Desktop.ShowWindowAsync(old.MainWindowHandle,9);
@@ -504,16 +502,13 @@ namespace Andows {
                     if(p.ExitCode==0)throw new Exception("应用窗口已关闭。");
                     return false;
                 }
-                var handle=ScreenHandle(p);
-                if(handle!=IntPtr.Zero){
-                    if(IsWindowVisible(handle)){
-                        try{WindowControls.PlaceNewWindow(p,Instances(Screen));}catch(Exception e){Log("窗口位置 "+e.Message);}
-                        Desktop.SetForegroundWindow(handle);
-                    }
-                    Taskbar.Apply(handle,item);
+                if(p.MainWindowHandle!=IntPtr.Zero){
+                    try{WindowControls.PlaceNewWindow(p,Instances(Screen));}catch(Exception e){Log("窗口位置 "+e.Message);}
+                    Taskbar.Apply(p.MainWindowHandle,item);
+                    Desktop.SetForegroundWindow(p.MainWindowHandle);
                     AttachControls(item,p,false);
                     VerifyLaunch(item,since,p,user);
-                    item.AutoLink();
+                    try{item.Link();}catch(Exception ex){Log(ex.Message);}
                     return true;
                 }
             }

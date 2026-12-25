@@ -15,7 +15,6 @@ namespace Andows {
         public readonly string Id,Key;
         public readonly int Number;
         public bool IsClone {get{return Number>1;}}
-        internal bool FactoryEntry {get{return Target==Guest.Core && Engine.FactoryApp(Id);}}
         internal string DisplayKey {get{return IsClone?Key.Substring(3):Id;}}
         internal bool CanClone {get{return Target==Guest.Core && Id!=Engine.Store && Id!="top.andows.home" && Id!="top.andows.input";}}
         public string Label,Hash,Shortcut;
@@ -99,12 +98,6 @@ namespace Andows {
                 w.Write(new byte[]{0,0,1,0,1,0,128,128,0,0,1,0,32,0});
                 w.Write(bytes.Length);w.Write(22);w.Write(bytes);
             }
-        }
-        // Explicit menu commands may always create a shortcut. The startup,
-        // reopen and clone paths share this opt-out across processes.
-        internal void AutoLink(){
-            if(!Engine.AutoShortcuts || FactoryEntry)return;
-            try{Link();}catch(Exception ex){Engine.Log("创建桌面快捷方式 "+ex.Message);}
         }
         public void Link() {
             if(Desktop.Owns(Shortcut,Key)){Taskbar.Stamp(this);return;}

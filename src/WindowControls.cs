@@ -55,6 +55,7 @@ namespace Andows {
         Window pressed;
         Pixel grab;
         bool dragging;
+        readonly WindowShape shape;
         readonly Dictionary<string,Button> buttons=new Dictionary<string,Button>();
         int monitorVersion,volumeSteps;
         bool volumeBusy,toggleMute;
@@ -164,7 +165,7 @@ namespace Andows {
                     var item=new Entry(args[1]);
                     using(var p=Process.GetProcessById(pid)){
                         bool primary=args[3]=="primary" || args[3]=="native";
-                        if(!Engine.OwnScreen(item,p,primary) || Engine.ScreenHandle(p)==IntPtr.Zero)return;
+                        if(!Engine.OwnScreen(item,p,primary) || p.MainWindowHandle==IntPtr.Zero)return;
                         // GetProcessById alone does not retain a handle after
                         // scrcpy exits. Keep it until the exit code is consumed.
                         p.EnableRaisingEvents=true;
@@ -234,7 +235,7 @@ namespace Andows {
             return key;
         }
         WindowControls(Entry entry,Process p,bool main,bool systemBar){
-            item=entry;screen=p;host=Engine.ScreenHandle(p);primary=main;native=systemBar;
+            item=entry;screen=p;host=p.MainWindowHandle;primary=main;native=systemBar;
             collapsed=File.Exists(preference);
             shade=Panel("Andows 亮度",new Border{Background=Brushes.Black,CornerRadius=new CornerRadius(0,0,9,9)},true);
             var keys=new UniformGrid{Rows=1,MaxWidth=304,Margin=new Thickness(18,0,18,0)};
@@ -278,7 +279,7 @@ namespace Andows {
             BindDrag(tools);BindDrag(tab);
             tools.MouseEnter+=delegate{ReadLevels();};
             tools.ContentRendered+=delegate{ReadLevels();};
-            WindowShape.Enable(host);
+            shape=new WindowShape(host);
             if(main && entry.Target==Guest.Core){
                 resize=OnResize;
                 sizeHook=SetWinEventHook(10,11,IntPtr.Zero,resize,p.Id,0,0);
@@ -445,6 +446,7 @@ namespace Andows {
             int gap=(int)(6*scale),side=(int)(47*scale),height=native?0:(int)(40*scale);
             bool zoom=IsZoomed(host);
             var bounds=monitor.Work;
+            shape.Update(zoom,r.Left,r.Top,r.Right,r.Bottom,scale);
             if(primary && item.Target==Guest.Core && Rotated(monitor.Work,side+gap,height))return;
             Rect client,point=new Rect();
             if(!GetClientRect(host,out client) || !ClientToScreen(host,ref point))return;

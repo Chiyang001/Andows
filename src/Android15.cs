@@ -14,13 +14,6 @@ namespace Andows {
     internal static partial class Engine {
         const string CoreRelative=@"android15\nx_device\15.0\shell\MuMuNxDevice.exe";
         [ThreadStatic] static string coreSerial;
-        // Keep the Android launcher, Windows library and old shortcuts in sync.
-        // Only these exact packages are eligible for factory app removal.
-        static readonly string[] FactoryExtras={
-            "com.mumu.store","com.netease.mumu.cloner","com.mumu.acc","com.mumu.shared.sdk",
-            "com.nemu.oaidmanager","com.nemu.nlp","app.lawnchair"
-        };
-        internal static bool FactoryApp(string package){return package!="app.lawnchair" && FactoryExtras.Contains(package);}
 #if CORE
         internal static readonly bool CoreEdition=true;
         static string CoreRoot {get{return Path.Combine(Data,"android15");}}
@@ -116,30 +109,20 @@ namespace Andows {
         [DllImport("iphlpapi.dll")]
         static extern uint GetExtendedTcpTable(IntPtr table,ref int size,bool sort,int family,int kind,uint reserved);
         static bool OwnListener(int port,int pid){
-            return ListenerOwners(port,false,true).Contains(pid);
-        }
-        // MIB_TCPROW_OWNER_PID and MIB_TCP6ROW_OWNER_PID. Ports are in network
-        // order. Only an exact IPv4 loopback binding proves device ownership.
-        static IEnumerable<int> ListenerOwners(int port,bool ipv6,bool loopbackOnly){
-            int family=ipv6?23:2, stride=ipv6?56:24, portOffset=ipv6?20:8;
             int size=0;
-            GetExtendedTcpTable(IntPtr.Zero,ref size,false,family,3,0);
-            for(int attempt=0;attempt<3 && size>=4;attempt++){
-                var table=Marshal.AllocHGlobal(size);
-                try{
-                    uint result=GetExtendedTcpTable(table,ref size,false,family,3,0);
-                    if(result==122)continue; // The listener table grew between calls.
-                    if(result!=0)yield break;
-                    int count=Marshal.ReadInt32(table);
-                    for(int i=0;i<count;i++){
-                        var row=IntPtr.Add(table,4+stride*i);
-                        if(loopbackOnly && (ipv6 || Marshal.ReadInt32(row,4)!=0x0100007f))continue;
-                        if(Marshal.ReadByte(row,portOffset)*256+Marshal.ReadByte(row,portOffset+1)==port)
-                            yield return Marshal.ReadInt32(row,stride-4);
-                    }
-                    yield break;
-                }finally{Marshal.FreeHGlobal(table);}
-            }
+            GetExtendedTcpTable(IntPtr.Zero,ref size,false,2,3,0);
+            if(size<4)return false;
+            var table=Marshal.AllocHGlobal(size);
+            try{
+                if(GetExtendedTcpTable(table,ref size,false,2,3,0)!=0)return false;
+                int count=Marshal.ReadInt32(table);
+                for(int i=0;i<count;i++){
+                    var row=IntPtr.Add(table,4+24*i);
+                    if(Marshal.ReadInt32(row,20)==pid && Marshal.ReadInt32(row,4)==0x0100007f &&
+                        Marshal.ReadByte(row,8)*256+Marshal.ReadByte(row,9)==port)return true;
+                }
+                return false;
+            }finally{Marshal.FreeHGlobal(table);}
         }
 #if CORE
         static Process CoreProcess(){
@@ -171,6 +154,10 @@ namespace Andows {
         const string HomeComponent="top.andows.home/.Home";
         // Only the factory system packages of the bundled image, in the owner
         // or the verified Andows clone profile. Never touch user APKs.
+        static readonly string[] FactoryExtras={
+            "com.mumu.store","com.netease.mumu.cloner","com.mumu.acc","com.mumu.shared.sdk",
+            "com.nemu.oaidmanager","com.nemu.nlp","app.lawnchair"
+        };
         static HashSet<string> SystemApps(int user){
             string list=Shell("pm list packages -s --user "+user,10000);
             var apps=new HashSet<string>(list.Replace("\r","").Split('\n').Where(x=>x.StartsWith("package:")).Select(x=>x.Substring(8)));
@@ -290,6 +277,9 @@ namespace Andows {
                 throw new IOException("Android 15 启动超时，请检测虚拟化支持并检查端口占用。");
             }
         }
+        delegate bool WindowCallback(IntPtr window,IntPtr data);
+        [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback,IntPtr data);
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window,out int pid);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,StringBuilder value,int size);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,StringBuilder value,int size);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,uint msg,IntPtr w,IntPtr l);

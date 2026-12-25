@@ -29,11 +29,7 @@ foreach($part in 'shell','device','hypervisor'){
         }
     }
 }
-# Keep only the device shell. The standalone launcher's message center,
-# browser helper, editor, maintenance UI and debug registration are unused.
-Copy-EngineFile "$family\shell\rcc\NxDeviceResource.rcc"
-Copy-EngineFile "$family\shell\theme\theme.ini"
-foreach($part in 'shell\plugins','shell\qml','shell\x86','shell\sdk','device\sdk'){
+foreach($part in 'shell\plugins','shell\qml','shell\rcc','shell\resources','shell\theme','shell\lua','shell\CefView','shell\x86','shell\sdk','device\sdk'){
     foreach($file in (Get-ChildItem -LiteralPath "$nx\$part" -File -Recurse)){
         Copy-EngineFile $file.FullName.Substring($Source.Length+1)
     }

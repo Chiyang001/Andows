@@ -73,9 +73,9 @@
           <Grid>
             <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
               <TextBlock Style="{StaticResource Heading}" Text="Root 权限"/>
-              <TextBlock Name="RootAccessHint" Style="{StaticResource Detail}" TextWrapping="Wrap"/>
+              <TextBlock Name="RootAccessHint" Style="{StaticResource Detail}" Text="在安卓桌面的 KernelSU 中逐个授权，仅建议用于测试。" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <CheckBox Name="RootAccess" Style="{StaticResource Switch}" AutomationProperties.Name="Root 权限" ToolTip="仅适用于内置 Android 15。请只向信任的应用授权。"/>
+            <CheckBox Name="RootAccess" Style="{StaticResource Switch}" AutomationProperties.Name="Root 权限" />
           </Grid>
           <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
           <Grid>
@@ -106,22 +106,6 @@
               <TextBlock Name="AutoStartHint" Style="{StaticResource Detail}" Text="登录后静默启动，在系统托盘显示 Andows 图标。" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <CheckBox Name="AutoStart" Style="{StaticResource Switch}" AutomationProperties.Name="开机自启动" />
-          </Grid>
-          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
-          <Grid>
-            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
-              <TextBlock Style="{StaticResource Heading}" Text="老板键    Ctrl + Alt + H"/>
-              <TextBlock Name="BossKeyHint" Style="{StaticResource Detail}" Text="隐藏或恢复 Andows 和安卓窗口，应用继续运行。"/>
-            </StackPanel>
-            <CheckBox Name="BossKey" Style="{StaticResource Switch}" AutomationProperties.Name="老板键 Ctrl + Alt + H"/>
-          </Grid>
-          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
-          <Grid>
-            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
-              <TextBlock Style="{StaticResource Heading}" Text="自动创建桌面快捷方式"/>
-              <TextBlock Style="{StaticResource Detail}" Text="打开应用或分身时自动创建。关闭后保留已有快捷方式。" TextWrapping="Wrap"/>
-            </StackPanel>
-            <CheckBox Name="AutoShortcuts" Style="{StaticResource Switch}" AutomationProperties.Name="自动创建桌面快捷方式"/>
           </Grid>
           <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
           <Grid>
@@ -169,7 +153,7 @@
         </Border>
           <Border Style="{StaticResource Card}" Margin="0" Padding="8,6">
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Name="Link" Content="创建 Andows 快捷方式" Foreground="#086B54"/>
+                <Button Name="Link" Content="创建桌面快捷方式" Foreground="#086B54"/>
                 <Button Name="Logs" Content="环境与日志目录" Foreground="#086B54" Margin="5,0"/>
                 <Button Name="Help" Content="使用说明" Foreground="#086B54"/>
               </StackPanel>

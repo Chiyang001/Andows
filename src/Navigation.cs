@@ -71,7 +71,7 @@ namespace Andows {
             start.RedirectStandardOutput=true;
             var requests=Process.Start(start);
             requests.OutputDataReceived+=(sender,args)=>{
-                if(!Apk.Valid(args.Data) || FactoryApp(args.Data))return;
+                if(!Apk.Valid(args.Data))return;
                 try{
                     if(screen.HasExited || !OwnScreen(item,screen,true) || !CoreOwned() || ExitPending())return;
                     string key=Entry.KeyFor(Guest.Core,args.Data);
@@ -100,7 +100,7 @@ namespace Andows {
             }
             Process screen=null;
             foreach(var p in Instances(Screen)){
-                if(OwnScreen(item,p,true) && ScreenHandle(p)!=IntPtr.Zero){screen=p;break;}
+                if(OwnScreen(item,p,true) && p.MainWindowHandle!=IntPtr.Zero){screen=p;break;}
             }
             string title=launch?item.Label+" · Andows":"Andows · 安卓桌面";
             if(screen==null){
@@ -121,35 +121,32 @@ namespace Andows {
                 screen=Process.Start(start);
                 try{screen.PriorityClass=ProcessPriorityClass.AboveNormal;}catch(Exception e){Log("窗口优先级 "+e.Message);}
                 File.WriteAllText(PrimaryFile,WindowToken(screen));
-                for(int i=0;i<160 && !screen.HasExited && ScreenHandle(screen)==IntPtr.Zero;i++){
+                for(int i=0;i<160 && !screen.HasExited && screen.MainWindowHandle==IntPtr.Zero;i++){
                     Thread.Sleep(80);screen.Refresh();
                 }
-                if(screen.HasExited || ScreenHandle(screen)==IntPtr.Zero){
+                if(screen.HasExited || screen.MainWindowHandle==IntPtr.Zero){
                     if(!screen.HasExited)screen.Kill();
                     throw new Exception("未能连接安卓主屏。请在设置中检查运行环境。");
                 }
             }
-            var handle=ScreenHandle(screen);
-            SetWindowText(handle,title);
+            SetWindowText(screen.MainWindowHandle,title);
             // A reused screen keeps its original controls process. Record the
             // most recent explicit launch independently of that process's args.
             File.WriteAllText(PrimaryFile+".app",launch?item.Id:"");
-            if(IsWindowVisible(handle)){
-                Desktop.ShowWindowAsync(handle,9);
-                Desktop.SetForegroundWindow(handle);
-            }
+            Desktop.ShowWindowAsync(screen.MainWindowHandle,9);
+            Desktop.SetForegroundWindow(screen.MainWindowHandle);
             AttachControls(item,screen,true);
             if(!launch)return;
             try{VerifyLaunch(item,since,null);}
             catch{
                 // A failed app on display 0 returns to the launcher. Keep its
                 // shared surface usable without advertising the crashed app.
-                if(current==Guest.Core && !screen.HasExited)SetWindowText(handle,"Andows · 安卓桌面");
+                if(current==Guest.Core && !screen.HasExited)SetWindowText(screen.MainWindowHandle,"Andows · 安卓桌面");
                 throw;
             }
-            item.AutoLink();
-            Taskbar.Apply(handle,item);
-            Desktop.Icon(handle,item.Ico);
+            try{item.Link();}catch(Exception ex){Log(ex.Message);}
+            Taskbar.Apply(screen.MainWindowHandle,item);
+            Desktop.Icon(screen.MainWindowHandle,item.Ico);
         }
         internal static Match AppDisplay(string state,Entry item){
             return Regex.Match(state,@"displayId=([1-9]\d*), uniqueId='virtual:com\.android\.shell,2000,andows\."+Regex.Escape(item.DisplayKey)+",");

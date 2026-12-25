@@ -118,7 +118,7 @@ namespace Andows {
             item.Landscape=original.Landscape;
             CloneIcon(original,item);
             item.Save();
-            item.AutoLink();
+            item.Link();
             return item;
         }
     }

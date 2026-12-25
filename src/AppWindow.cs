@@ -37,7 +37,7 @@ namespace Andows {
                 if(row.Contains("Recent #")){
                     id=Regex.Match(row,@"\b(?:I=|A=(?:\d+:)?)([a-zA-Z0-9_.]+)(?=[/\s}])").Groups[1].Value;
                 }else if(row.Contains("Activities=[")){
-                    if(row.Contains("ActivityRecord{") && Apk.Valid(id) && id!="top.andows.home" && !FactoryApp(id) && !ids.Contains(id))
+                    if(row.Contains("ActivityRecord{") && Apk.Valid(id) && id!="top.andows.home" && !ids.Contains(id))
                         ids.Add(id);
                     id=null;
                 }

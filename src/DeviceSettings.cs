@@ -64,10 +64,6 @@ namespace Andows {
             get{return !File.Exists(Path.Combine(Data,"disable-sidebar-snap"));}
             set{WritePreference(Path.Combine(Data,"disable-sidebar-snap"),!value);}
         }
-        internal static bool AutoShortcuts {
-            get{return !File.Exists(Path.Combine(Data,"disable-auto-shortcuts"));}
-            set{WritePreference(Path.Combine(Data,"disable-auto-shortcuts"),!value);}
-        }
         internal static bool RememberSize {
             get{return !File.Exists(Path.Combine(Data,"auto-desktop-size"));}
             set{WritePreference(Path.Combine(Data,"auto-desktop-size"),!value);}

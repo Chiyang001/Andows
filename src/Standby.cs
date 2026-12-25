@@ -37,10 +37,6 @@ namespace Andows {
             var running=Instances(Screen);
             foreach(var item in Entry.All()){
                 try{
-                    if(item.FactoryEntry){
-                        if(Desktop.Owns(item.Shortcut,item.Key))File.Delete(item.Shortcut);
-                        continue;
-                    }
                     if(Desktop.Owns(item.Shortcut,item.Key))Taskbar.Stamp(item);
                     string file=Path.Combine(item.Folder,"window.pid");
                     int pid;

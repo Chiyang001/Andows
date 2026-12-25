@@ -32,29 +32,12 @@ namespace Andows {
         static bool Listening(){
             return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==Port||x.Port==Port+1);
         }
-        static string ListenerName(int pid){
-            string id="PID "+pid;
-            try{
-                using(var process=Process.GetProcessById(pid)){
-                    string name=process.ProcessName;
-                    if(Regex.IsMatch(name,"mumu|nemu",RegexOptions.IgnoreCase))name="安卓引擎组件";
-                    return name+"（"+id+"）";
-                }
-            }catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
-            return id;
-        }
         static void CheckCoreServer(){
-            int port=CoreServerPort;
-            if(!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==port))return;
+            if(!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==CoreServerPort))return;
             foreach(var p in Instances(Adb))using(p){
-                if(OwnListener(port,p.Id))return;
+                if(OwnListener(CoreServerPort,p.Id))return;
             }
-            var owners=ListenerOwners(port,false,false).Concat(ListenerOwners(port,true,false))
-                .Distinct().Select(ListenerName).ToArray();
-            if(owners.Length==0 && !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==port))return;
-            string detail=owners.Length==0?"未能读取占用进程，可在资源监视器的「网络 → 侦听端口」中查找。":
-                "占用进程为 "+string.Join("、",owners)+"。可在任务管理器的「详细信息」中核对 PID。";
-            throw new IOException("安卓设备连接端口 TCP "+port+" 已被占用。\n"+detail+"\n请保存工作，正常退出冲突的程序后重试。");
+            throw new IOException("安卓设备连接端口已被占用，请关闭冲突的程序后重试。");
         }
         static string Saved {get{return Path.Combine(Avd,Profile+".saved");}}
         static string ColdNext {get{return Path.Combine(Avd,Profile+".cold");}}

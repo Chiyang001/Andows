@@ -23,7 +23,6 @@ using System.Threading;
 namespace Andows {
     internal partial class App {
         static Window window;
-        static BossKey bossKey;
         static bool busy,standalone;
         static TextBlock progress;
         static BitmapFrame logo;
@@ -92,7 +91,6 @@ namespace Andows {
             try{
                 Directory.CreateDirectory(Engine.Data);
                 if(args.Length==4 && args[0]=="--controls"){WindowControls.Run(args);return;}
-                if(Engine.RestoreWindows() && args.Length==0 && Engine.ActivateLauncher())return;
                 logo=ImageFile(Resource("Andows.ico"));
                 var app=new Application();
                 app.DispatcherUnhandledException+=(s,e)=>{Error(e.Exception);e.Handled=true;};
@@ -125,9 +123,7 @@ namespace Andows {
                     var registration=ThreadPool.RegisterWaitForSingleObject(quit,(state,timeout)=>{
                         app.Dispatcher.BeginInvoke(new Action(app.Shutdown));
                     },null,Timeout.Infinite,true);
-                    using(bossKey=standalone?null:new BossKey()){
-                        try{app.Run(window);}finally{registration.Unregister(null);}
-                    }
+                    try{app.Run(window);}finally{registration.Unregister(null);}
                 }
             }catch(Exception e){Error(e);}
         }

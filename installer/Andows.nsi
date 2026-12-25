@@ -83,11 +83,7 @@ VIAddVersionKey "LegalCopyright" "© 2026 炽阳001"
 !define MUI_FINISHPAGE_LINK "查看快速开始与兼容性说明"
 !define MUI_FINISHPAGE_LINK_LOCATION "${SITE}#readme"
 !insertmacro MUI_PAGE_FINISH
-!ifdef CORE
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "请先从托盘退出 Andows。卸载会移除程序和快捷方式，保留 AndowsData 目录及共享文件。$\r$\n$\r$\n虚拟化服务和驱动可能供其他程序使用，将予以保留。"
-!else
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "将移除 Andows 程序和快捷方式。安卓环境、应用数据及共享文件会保留。$\r$\n$\r$\n请先关闭安卓应用，在 Andows 设置中关闭环境，然后退出主窗口。"
-!endif
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
