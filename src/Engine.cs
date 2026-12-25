@@ -41,6 +41,7 @@ namespace Andows {
         static string Quote(string s){return "\""+s+"\"";}
         internal static string UserMessage(Exception error){
             string message=error.Message;
+            if(error is PortConflictException)return message;
             if(message.IndexOf("mumu",StringComparison.OrdinalIgnoreCase)>=0 ||
                 message.IndexOf("nemu.",StringComparison.OrdinalIgnoreCase)>=0)
                 return "安卓组件暂时不可用，请在设置中运行「检测与修复」。";

@@ -109,20 +109,30 @@ namespace Andows {
         [DllImport("iphlpapi.dll")]
         static extern uint GetExtendedTcpTable(IntPtr table,ref int size,bool sort,int family,int kind,uint reserved);
         static bool OwnListener(int port,int pid){
+            return ListenerOwners(port,false,true).Contains(pid);
+        }
+        // MIB_TCPROW_OWNER_PID and MIB_TCP6ROW_OWNER_PID. Ports are in network
+        // order. Only an exact IPv4 loopback binding proves device ownership.
+        static IEnumerable<int> ListenerOwners(int port,bool ipv6,bool loopbackOnly){
+            int family=ipv6?23:2, stride=ipv6?56:24, portOffset=ipv6?20:8;
             int size=0;
-            GetExtendedTcpTable(IntPtr.Zero,ref size,false,2,3,0);
-            if(size<4)return false;
-            var table=Marshal.AllocHGlobal(size);
-            try{
-                if(GetExtendedTcpTable(table,ref size,false,2,3,0)!=0)return false;
-                int count=Marshal.ReadInt32(table);
-                for(int i=0;i<count;i++){
-                    var row=IntPtr.Add(table,4+24*i);
-                    if(Marshal.ReadInt32(row,20)==pid && Marshal.ReadInt32(row,4)==0x0100007f &&
-                        Marshal.ReadByte(row,8)*256+Marshal.ReadByte(row,9)==port)return true;
-                }
-                return false;
-            }finally{Marshal.FreeHGlobal(table);}
+            GetExtendedTcpTable(IntPtr.Zero,ref size,false,family,3,0);
+            for(int attempt=0;attempt<3 && size>=4;attempt++){
+                var table=Marshal.AllocHGlobal(size);
+                try{
+                    uint result=GetExtendedTcpTable(table,ref size,false,family,3,0);
+                    if(result==122)continue; // The listener table grew between calls.
+                    if(result!=0)yield break;
+                    int count=Marshal.ReadInt32(table);
+                    for(int i=0;i<count;i++){
+                        var row=IntPtr.Add(table,4+stride*i);
+                        if(loopbackOnly && (ipv6 || Marshal.ReadInt32(row,4)!=0x0100007f))continue;
+                        if(Marshal.ReadByte(row,portOffset)*256+Marshal.ReadByte(row,portOffset+1)==port)
+                            yield return Marshal.ReadInt32(row,stride-4);
+                    }
+                    yield break;
+                }finally{Marshal.FreeHGlobal(table);}
+            }
         }
 #if CORE
         static Process CoreProcess(){
