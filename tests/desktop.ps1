@@ -71,6 +71,13 @@ using System.Runtime.InteropServices;
 public static class WindowTest {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window,int msg,IntPtr wp,IntPtr lp);
+    [DllImport("user32.dll")] static extern int GetWindowRgn(IntPtr window,IntPtr region);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int x,int y,int right,int bottom);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
+    public static int Region(IntPtr window){
+        var region=CreateRectRgn(0,0,0,0);
+        try{return GetWindowRgn(window,region);}finally{DeleteObject(region);}
+    }
 }
 '@
 $property=$engine.GetProperty('BossKeyEnabled',$flags)
@@ -95,6 +102,12 @@ try{
     $own=$windows[0].MainWindowHandle
     $other=$windows[1].MainWindowHandle
     Assert-TestVisibility $true
+    $shape=$asm.GetType('Andows.WindowShape')
+    if($shape.GetMethod('SetWindowRgn',$flags)){throw 'Custom frame region fallback detected'}
+    $before=[WindowTest]::Region($own)
+    $shape.GetMethod('Enable',$flags).Invoke($null,@($own))
+    if([WindowTest]::Region($own) -ne $before){throw 'Captioned window region changed'}
+    'Verified the native frame has no custom rounding region'
     if($property.GetValue($null)){throw 'Unexpected default hotkey'}
     $property.SetValue($null,$true)
     $first=[Activator]::CreateInstance($keyType,$true)

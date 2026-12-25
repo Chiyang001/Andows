@@ -55,7 +55,6 @@ namespace Andows {
         Window pressed;
         Pixel grab;
         bool dragging;
-        readonly WindowShape shape;
         readonly Dictionary<string,Button> buttons=new Dictionary<string,Button>();
         int monitorVersion,volumeSteps;
         bool volumeBusy,toggleMute;
@@ -279,7 +278,7 @@ namespace Andows {
             BindDrag(tools);BindDrag(tab);
             tools.MouseEnter+=delegate{ReadLevels();};
             tools.ContentRendered+=delegate{ReadLevels();};
-            shape=new WindowShape(host);
+            WindowShape.Enable(host);
             if(main && entry.Target==Guest.Core){
                 resize=OnResize;
                 sizeHook=SetWinEventHook(10,11,IntPtr.Zero,resize,p.Id,0,0);
@@ -446,7 +445,6 @@ namespace Andows {
             int gap=(int)(6*scale),side=(int)(47*scale),height=native?0:(int)(40*scale);
             bool zoom=IsZoomed(host);
             var bounds=monitor.Work;
-            shape.Update(zoom,r.Left,r.Top,r.Right,r.Bottom,scale);
             if(primary && item.Target==Guest.Core && Rotated(monitor.Work,side+gap,height))return;
             Rect client,point=new Rect();
             if(!GetClientRect(host,out client) || !ClientToScreen(host,ref point))return;
