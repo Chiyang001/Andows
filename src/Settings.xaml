@@ -73,9 +73,9 @@
           <Grid>
             <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
               <TextBlock Style="{StaticResource Heading}" Text="Root 权限"/>
-              <TextBlock Name="RootAccessHint" Style="{StaticResource Detail}" Text="在安卓桌面的 KernelSU 中逐个授权，仅建议用于测试。" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Name="RootAccessHint" Style="{StaticResource Detail}" TextWrapping="Wrap"/>
             </StackPanel>
-            <CheckBox Name="RootAccess" Style="{StaticResource Switch}" AutomationProperties.Name="Root 权限" />
+            <CheckBox Name="RootAccess" Style="{StaticResource Switch}" AutomationProperties.Name="Root 权限" ToolTip="仅适用于内置 Android 15。请只向信任的应用授权。"/>
           </Grid>
           <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
           <Grid>

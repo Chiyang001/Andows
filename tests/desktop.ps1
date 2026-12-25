@@ -33,6 +33,19 @@ foreach($address in [Net.IPAddress]::Loopback,[Net.IPAddress]::IPv6Loopback){
     $check.Invoke($null,$null)
 }
 
+$config="$data\android15\vms\AndowsPlayer-15.0-0\configs"
+if($engine.GetProperty('RootEnabled',$flags).GetValue($null)){throw 'Root must default to off'}
+foreach($enabled in $false,$true,$false){
+    $engine.GetMethod('SetRoot',$flags).Invoke($null,@($enabled))
+    $engine.GetMethod('ConfigureCore',$flags).Invoke($null,$null)
+    $vm=(Get-Content -LiteralPath "$config\vm_config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).vm
+    $settings=(Get-Content -LiteralPath "$config\customer_config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).setting
+    if($vm.root -ne $enabled.ToString() -or $settings.other_setting.root_mode -ne [string][int]$enabled){
+        throw 'Root preference did not reach both Android 15 configuration files'
+    }
+}
+'Verified Root default and both directions on an existing device configuration'
+
 # Two off-screen native windows use the same process name in different folders.
 $screenDir=New-Item -ItemType Directory -Path "$data\engine\screen"
 Add-Type -OutputType WindowsApplication -OutputAssembly "$screenDir\scrcpy.exe" -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'

@@ -73,6 +73,11 @@ namespace Andows {
             var adbHint=(TextBlock)w.FindName("AdbDebugHint");
             var rootHint=(TextBlock)w.FindName("RootAccessHint");
             root.IsChecked=Engine.RootEnabled;
+            Action refreshRoot=delegate{
+                rootHint.Text=Engine.RootEnabled?"启动后在安卓桌面打开 KernelSU，仅向信任的应用授权。":
+                    "开启后可在安卓桌面的 KernelSU 中逐个管理授权。";
+            };
+            refreshRoot();
             adb.IsChecked=Engine.AdbEnabled;
             Action refreshAdb=delegate{
                 var address=Engine.LocalEndpoint;
@@ -115,8 +120,9 @@ namespace Andows {
                 if(root.IsChecked==Engine.RootEnabled)return;
                 try{
                     Engine.SetRoot(root.IsChecked==true);
-                    rootHint.Text=Engine.RootEnabled?"启用后请在安卓桌面的 KernelSU 中逐个授权。":"关闭后，应用将不能再申请 Root 权限。";
-                    notice.Text="已保存，下一次启动 Android 15 时生效。";
+                    refreshRoot();
+                    notice.Text=Engine.DeviceOnline?"请先保存工作，关闭安卓窗口，点击「关闭环境」后重新启动。":
+                        "已保存，下一次启动 Android 15 时生效。";
                 }catch(Exception e){root.IsChecked=Engine.RootEnabled;Error(e);}
             });
             OnSwitch(adb,async delegate{
