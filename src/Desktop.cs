@@ -100,6 +100,12 @@ namespace Andows {
                 w.Write(bytes.Length);w.Write(22);w.Write(bytes);
             }
         }
+        // Explicit menu commands may always create a shortcut. The startup,
+        // reopen and clone paths share this opt-out across processes.
+        internal void AutoLink(){
+            if(!Engine.AutoShortcuts || FactoryEntry)return;
+            try{Link();}catch(Exception ex){Engine.Log("创建桌面快捷方式 "+ex.Message);}
+        }
         public void Link() {
             if(Desktop.Owns(Shortcut,Key)){Taskbar.Stamp(this);return;}
             string name=Label;

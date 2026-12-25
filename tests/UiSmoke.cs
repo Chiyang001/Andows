@@ -87,6 +87,8 @@ class UiSmoke {
                 Render(settings,"software");
                 Require(!devices.IsChecked.Value && toggle.IsVisible && ((CheckBox)settings.FindName("AutoSnap")).IsVisible,"Software tab");
                 Require(((CheckBox)settings.FindName("BossKey")).IsVisible,"Boss key switch");
+                var shortcuts=(CheckBox)settings.FindName("AutoShortcuts");
+                Require(shortcuts.IsVisible && shortcuts.IsChecked==(bool)assembly.GetType("Andows.Engine").GetProperty("AutoShortcuts",Flags).GetValue(null,null),"Automatic shortcuts setting");
                 devices.IsChecked=true;
                 configured=true;
                 ((Button)settings.FindName("Close")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

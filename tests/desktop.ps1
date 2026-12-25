@@ -58,6 +58,38 @@ $asm.GetType('Andows.Provision').GetMethod('RemoveLegacyShellFiles',$flags).Invo
 if(!(Test-Path -LiteralPath "$group\local.txt")){throw 'Modified directory deleted'}
 'Verified exact factory component filtering and preservation of unknown resources'
 
+# Redirect shell links to the fixture before exercising real WScript shortcuts.
+$desktopType=$asm.GetType('Andows.Desktop')
+$testDesktop=(New-Item -ItemType Directory -Path "$stage\Desktop").FullName
+$homeField=$desktopType.GetField('Home',$flags)
+$homeField.SetValue($null,$testDesktop)
+if($homeField.GetValue($null) -ne $testDesktop){throw 'Cannot isolate Windows shortcuts'}
+$automatic=$engine.GetProperty('AutoShortcuts',$flags)
+$autoLink=$entryType.GetMethod('AutoLink',[Reflection.BindingFlags]'NonPublic,Instance')
+if(!$automatic.GetValue($null)){throw 'Existing installations must default to automatic links'}
+foreach($key in '15+top.andows.test','15+2+top.andows.test','32+top.andows.test','top.andows.test'){
+    $item=[Activator]::CreateInstance($entryType,@($key))
+    $item.Hash='test'
+    $item.Save()
+    $automatic.SetValue($null,$false)
+    $autoLink.Invoke($item,$null)
+    if($item.Shortcut){throw 'Disabled automatic link was created'}
+    $item.Link()
+    $path=$item.Shortcut
+    if((Split-Path $path) -ne $testDesktop -or !$desktopType.GetMethod('Owns').Invoke($null,@($path,$key))){throw 'Manual link failed'}
+    $autoLink.Invoke($item,$null)
+    if(!(Test-Path -LiteralPath $path)){throw 'Existing link was removed'}
+    Remove-Item -LiteralPath $path
+    $item=[Activator]::CreateInstance($entryType,@($key))
+    $autoLink.Invoke($item,$null)
+    if(Test-Path -LiteralPath $path){throw 'Manually deleted shortcut was recreated'}
+    $automatic.SetValue($null,$true)
+    $autoLink.Invoke($item,$null)
+    if(!(Test-Path -LiteralPath $path)){throw 'Re-enabling automatic links failed'}
+    $item.Forget()
+}
+'Verified shortcut defaults, opt-out, manual creation, deletion and re-enabling across profiles'
+
 # Two off-screen native windows use the same process name in different folders.
 $screenDir=New-Item -ItemType Directory -Path "$data\engine\screen"
 Add-Type -OutputType WindowsApplication -OutputAssembly "$screenDir\scrcpy.exe" -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'

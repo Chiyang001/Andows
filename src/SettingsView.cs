@@ -30,6 +30,13 @@ namespace Andows {
             ((TextBlock)w.FindName("DeviceState")).Text=Engine.Running?"正在运行 · 关闭窗口后保持在线":"已关闭 · 打开应用时自动启动";
             var snap=(CheckBox)w.FindName("AutoSnap");
             snap.IsChecked=Engine.AutoSnap;
+            var shortcuts=(CheckBox)w.FindName("AutoShortcuts");
+            shortcuts.IsChecked=Engine.AutoShortcuts;
+            OnSwitch(shortcuts,delegate{
+                if(shortcuts.IsChecked==Engine.AutoShortcuts)return;
+                try{Engine.AutoShortcuts=shortcuts.IsChecked==true;}
+                catch(Exception e){shortcuts.IsChecked=Engine.AutoShortcuts;Error(e);}
+            });
             var hotkey=(CheckBox)w.FindName("BossKey");
             var keyHint=(TextBlock)w.FindName("BossKeyHint");
             string normalHint=keyHint.Text;

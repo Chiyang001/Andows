@@ -147,7 +147,7 @@ namespace Andows {
                 if(current==Guest.Core && !screen.HasExited)SetWindowText(handle,"Andows · 安卓桌面");
                 throw;
             }
-            try{item.Link();}catch(Exception ex){Log(ex.Message);}
+            item.AutoLink();
             Taskbar.Apply(handle,item);
             Desktop.Icon(handle,item.Ico);
         }

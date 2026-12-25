@@ -442,7 +442,7 @@ namespace Andows {
                         var match=AppDisplay(state,item);
                         if(match.Success && (HasContent(state,match.Groups[1].Value) || RestoreWindowTask(state,item,old,match.Groups[1].Value))){
                             File.WriteAllText(pidFile,pid.ToString());
-                            try{item.Link();}catch(Exception ex){Log(ex.Message);}
+                            item.AutoLink();
                             Taskbar.Apply(old.MainWindowHandle,item);
                             AttachControls(item,old,false);
                             Desktop.ShowWindowAsync(old.MainWindowHandle,9);
@@ -513,7 +513,7 @@ namespace Andows {
                     Taskbar.Apply(handle,item);
                     AttachControls(item,p,false);
                     VerifyLaunch(item,since,p,user);
-                    try{item.Link();}catch(Exception ex){Log(ex.Message);}
+                    item.AutoLink();
                     return true;
                 }
             }

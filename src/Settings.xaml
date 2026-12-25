@@ -118,6 +118,14 @@
           <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
           <Grid>
             <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="自动创建桌面快捷方式"/>
+              <TextBlock Style="{StaticResource Detail}" Text="打开应用或分身时自动创建。关闭后保留已有快捷方式。" TextWrapping="Wrap"/>
+            </StackPanel>
+            <CheckBox Name="AutoShortcuts" Style="{StaticResource Switch}" AutomationProperties.Name="自动创建桌面快捷方式"/>
+          </Grid>
+          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
               <TextBlock Style="{StaticResource Heading}" Text="侧栏自动吸附"/>
               <TextBlock Name="AutoSnapHint" Style="{StaticResource Detail}" Text="长按拖动，松手时吸附到边缘。双击顶部短横条可复位。" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
@@ -161,7 +169,7 @@
         </Border>
           <Border Style="{StaticResource Card}" Margin="0" Padding="8,6">
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Name="Link" Content="创建桌面快捷方式" Foreground="#086B54"/>
+                <Button Name="Link" Content="创建 Andows 快捷方式" Foreground="#086B54"/>
                 <Button Name="Logs" Content="环境与日志目录" Foreground="#086B54" Margin="5,0"/>
                 <Button Name="Help" Content="使用说明" Foreground="#086B54"/>
               </StackPanel>
