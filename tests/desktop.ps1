@@ -46,6 +46,18 @@ foreach($enabled in $false,$true,$false){
 }
 'Verified Root default and both directions on an existing device configuration'
 
+$entryType=$asm.GetType('Andows.Entry')
+foreach($key in '15+com.mumu.store','15+2+com.netease.mumu.cloner','15+com.mumu.shared.sdk','15+com.nemu.nlp','15+com.mumu.acc','15+com.nemu.oaidmanager','15+com.mumu.store.other','15+app.lawnchair','32+com.mumu.store'){
+    $entry=[Activator]::CreateInstance($entryType,@($key))
+    $factory=$entryType.GetProperty('FactoryEntry',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($entry)
+    if($factory -ne ($key -notin '15+com.mumu.store.other','15+app.lawnchair','32+com.mumu.store')){throw "Incorrect factory app filter: $key"}
+}
+$group=New-Item -ItemType Directory -Path "$data\android15\nx_device\15.0\shell\resources"
+Set-Content -LiteralPath "$group\local.txt" -Value 'preserve'
+$asm.GetType('Andows.Provision').GetMethod('RemoveLegacyShellFiles',$flags).Invoke($null,@($data))
+if(!(Test-Path -LiteralPath "$group\local.txt")){throw 'Modified directory deleted'}
+'Verified exact factory component filtering and preservation of unknown resources'
+
 # Two off-screen native windows use the same process name in different folders.
 $screenDir=New-Item -ItemType Directory -Path "$data\engine\screen"
 Add-Type -OutputType WindowsApplication -OutputAssembly "$screenDir\scrcpy.exe" -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'

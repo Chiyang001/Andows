@@ -236,6 +236,7 @@ namespace Andows {
                         // and skip extraction, but still need the decoder fix.
                         PrepareAvc(Path.Combine(destination,CoreImage),false);
                         SupportFiles(destination,root);
+                        RemoveLegacyShellFiles(destination);
 #else
                         Install(Engine.Base,destination);
 #endif

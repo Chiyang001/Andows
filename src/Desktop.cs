@@ -15,6 +15,7 @@ namespace Andows {
         public readonly string Id,Key;
         public readonly int Number;
         public bool IsClone {get{return Number>1;}}
+        internal bool FactoryEntry {get{return Target==Guest.Core && Engine.FactoryApp(Id);}}
         internal string DisplayKey {get{return IsClone?Key.Substring(3):Id;}}
         internal bool CanClone {get{return Target==Guest.Core && Id!=Engine.Store && Id!="top.andows.home" && Id!="top.andows.input";}}
         public string Label,Hash,Shortcut;

@@ -17,6 +17,9 @@ try{
         $out=[IO.Compression.ZipFile]::Open("$stage\components.zip",[IO.Compression.ZipArchiveMode]::Create)
         try{
             foreach($entry in $engine.Entries){
+                if($entry.FullName.Replace('\','/') -match '/shell/(CefView|resources|lua)/|/(NxCleaner|NxCrash)Resource\.rcc$|\.(reg|lnk|url)$'){
+                    throw 'Rebuild the device archive without -ReuseCore to exclude obsolete launcher components.'
+                }
                 if($entry.FullName.Replace('\','/') -notmatch '^android15/nx_device/15\.0/hypervisor/[^/]+$'){continue}
                 $name=$entry.Name
                 $forService=$name -match '\.(dll|r0|fd)$|^MuMuNxVMMR0\.(inf|cat)$|^(MuMuNxSVC|MuMuNxHeadless|VBoxNetDHCP|VBoxNetNAT)\.exe$'

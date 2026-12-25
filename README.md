@@ -64,6 +64,12 @@ v0.1.1 使用旧版下载器。如果本机下载旧版组件遇到网络错误�
 
 下载器直接连接清单内的 IP，禁用代理和重定向，保留 HTTPS 证书校验。Android 11 的 Windows 镜像在这些节点使用 `dl.google.com` 虚拟主机，其余在线组件使用 `googledownloads.cn`。两者都不通过域名解析选择连接地址。此设置只覆盖 Andows 的组件下载，Google 账号登录、Play 商店和其他安卓应用的联网取决于各自的服务与用户网络。
 
+### 内置版的运行组件和卸载范围
+
+源码版已移除原厂消息中心、网页助手、脚本编辑器、调试入口及独立维护工具的界面资源。使用重新构建的安装包覆盖安装时，会核对旧资源的文件名和内容，只清理与旧版原包一致的资源。原厂应用不再显示在安卓桌面、最近任务和「我的应用」中。
+
+关闭应用窗口后，虚拟设备会保留在后台。若要停止设备，请右键托盘图标选择「退出 Andows」。卸载会保留 `AndowsData` 中的安卓环境、应用和数据。虚拟化服务和驱动可能由其他程序共用，也会保留。Windows 可以显示运行组件原有的文件名和数字签名。
+
 ### 共享组件安装中断后如何恢复
 
 如果 v0.2.0 提示「已存在其他版本的虚拟化组件」，请退出托盘中的 Andows，重新下载上方更新后的安装包，选择原安装目录覆盖安装。已有应用和数据会保留。
@@ -176,7 +182,7 @@ Set-Location Andows
 使用 NSIS 3 构建中文安装包，每次成功构建后，`dist\` 仅保留本次的 Andows 安装包和 `SHA256SUMS.txt`，安装向导图片保存在 `.cache\branding`。离线版根据 `installer/archives.txt` 或 `installer/archives-win7.txt` 获取并校验组件，可复用 `.cache\` 中的压缩包。轻量版嵌入分片校验清单，使用 .NET 的 HTTPS 连接池下载。公开分发前，请确认具备[第三方组件](THIRD-PARTY-NOTICES.md)的分发权限。如果编译器不在 PATH 或默认安装位置，通过 `-MakeNSIS` 指定 `makensis.exe` 的完整路径。
 
 ```powershell
-.\installer\build.ps1 -Core -CoreSource 'C:\Program Files\Netease\MuMu'  # 授权的 Android 15 引擎
+.\installer\build.ps1 -Core -CoreSource 'D:\Android15Engine'  # 替换为本机已授权的引擎目录
 .\installer\build.ps1          # 离线版
 .\installer\build.ps1 -Online  # 轻量版
 .\installer\build.ps1 -Win7    # Win7 专用离线版

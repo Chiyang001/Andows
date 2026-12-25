@@ -14,6 +14,13 @@ namespace Andows {
     internal static partial class Engine {
         const string CoreRelative=@"android15\nx_device\15.0\shell\MuMuNxDevice.exe";
         [ThreadStatic] static string coreSerial;
+        // Keep the Android launcher, Windows library and old shortcuts in sync.
+        // Only these exact packages are eligible for factory app removal.
+        static readonly string[] FactoryExtras={
+            "com.mumu.store","com.netease.mumu.cloner","com.mumu.acc","com.mumu.shared.sdk",
+            "com.nemu.oaidmanager","com.nemu.nlp","app.lawnchair"
+        };
+        internal static bool FactoryApp(string package){return package!="app.lawnchair" && FactoryExtras.Contains(package);}
 #if CORE
         internal static readonly bool CoreEdition=true;
         static string CoreRoot {get{return Path.Combine(Data,"android15");}}
@@ -164,10 +171,6 @@ namespace Andows {
         const string HomeComponent="top.andows.home/.Home";
         // Only the factory system packages of the bundled image, in the owner
         // or the verified Andows clone profile. Never touch user APKs.
-        static readonly string[] FactoryExtras={
-            "com.mumu.store","com.netease.mumu.cloner","com.mumu.acc","com.mumu.shared.sdk",
-            "com.nemu.oaidmanager","com.nemu.nlp","app.lawnchair"
-        };
         static HashSet<string> SystemApps(int user){
             string list=Shell("pm list packages -s --user "+user,10000);
             var apps=new HashSet<string>(list.Replace("\r","").Split('\n').Where(x=>x.StartsWith("package:")).Select(x=>x.Substring(8)));

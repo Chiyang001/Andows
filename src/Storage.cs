@@ -30,11 +30,11 @@ namespace Andows {
                 Directory.Exists(Path.Combine(Legacy,"apps")))return Legacy;
             return null;
         }
-        static void CheckPath(string path){
+        internal static void CheckPath(string path){
             for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)
                 if(dir.Exists && (dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("不能通过目录联接或符号链接迁移安卓数据。");
         }
-        static IEnumerable<FileSystemInfo> Contents(DirectoryInfo dir){
+        internal static IEnumerable<FileSystemInfo> Contents(DirectoryInfo dir){
             foreach(var entry in dir.EnumerateFileSystemInfos()){
                 if((entry.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("数据中包含链接，已停止迁移。");
                 if(entry is DirectoryInfo)foreach(var child in Contents((DirectoryInfo)entry))yield return child;

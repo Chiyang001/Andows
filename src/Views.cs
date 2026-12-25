@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
@@ -96,7 +97,7 @@ namespace Andows {
         }
         static void Refresh(){
             library.Clear();
-            library.AddRange(Entry.All());
+            library.AddRange(Entry.All().Where(item=>!item.FactoryEntry));
             FilterApps();
             UpdateStatus();
         }

@@ -41,7 +41,6 @@ namespace Andows {
         static string Quote(string s){return "\""+s+"\"";}
         internal static string UserMessage(Exception error){
             string message=error.Message;
-            if(error is PortConflictException)return message;
             if(message.IndexOf("mumu",StringComparison.OrdinalIgnoreCase)>=0 ||
                 message.IndexOf("nemu.",StringComparison.OrdinalIgnoreCase)>=0)
                 return "安卓组件暂时不可用，请在设置中运行「检测与修复」。";
@@ -255,6 +254,8 @@ namespace Andows {
                         var store=action=="store"?PreferredStore():action=="store32"?Guest.Play32:Guest.Play64;
                         item=new Entry(Entry.KeyFor(store,Store));
                     }else if(action!="warm" && action!="warm-large")item=new Entry(arg);
+                    if(item!=null && item.FactoryEntry && action!="remove")
+                        throw new IOException("这是已移除的预装组件，请从「我的应用」打开其他应用。");
                     current=item!=null?item.Target:action=="warm-large"?Guest.Large:CoreEdition?Guest.Core:Guest.Standard;
                     Boot(status);Touch();
                     if(current!=Guest.Core && action!="remove")PrepareKeyboard();

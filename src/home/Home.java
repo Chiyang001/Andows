@@ -13,6 +13,11 @@ import android.widget.*;
 import java.util.*;
 
 public final class Home extends Activity {
+    // Android can resume HOME before first-boot provisioning has finished.
+    // Exclude bundled extras even if an update exposes a new launcher activity.
+    private static final List<String> FACTORY_EXTRAS=Arrays.asList(
+        "com.mumu.store","com.netease.mumu.cloner","com.mumu.acc","com.mumu.shared.sdk",
+        "com.nemu.oaidmanager","com.nemu.nlp");
     private static final int INK=0xff143b34, SOFT=0xff41685d, GREEN=0xff00694e;
     private static final int WRAP=-2, FULL=-1;
     private final Map<String,ResolveInfo> apps=new LinkedHashMap<>();
@@ -131,6 +136,7 @@ public final class Home extends Activity {
         apps.clear();
         for(ResolveInfo info:targets){
             String id=info.activityInfo.packageName;
+            if(FACTORY_EXTRAS.contains(id))continue;
             if((info.activityInfo.applicationInfo.flags&ApplicationInfo.FLAG_SYSTEM)!=0 &&
                 !Arrays.asList("com.android.settings","com.android.documentsui","com.android.gallery3d","com.android.vending","com.android.deskclock").contains(id))continue;
             if(info.activityInfo.exported && !apps.containsKey(id))apps.put(id,info);

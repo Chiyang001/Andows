@@ -5,7 +5,7 @@
     "install_dir": "@ROOT@",
     "version": "6.8.8.0",
     "product_version": "6.8.8.0",
-    "product": "MuMu6.0",
+    "product": "Andows",
     "usage": "default",
     "platform": "x64",
     "channel": "default",
@@ -45,21 +45,6 @@
   },
   "exe_name": {
     "player": "AndowsPlayer",
-    "manager": "MuMuManager",
-    "multi_player": "MuMuNxMain",
-    "updater": "MuMuPlayerUpdater",
-    "crash_reporter": "MuMuPlayerCrashReporter",
-    "statistics_reporter": "MuMuStatisticsReporter",
-    "cleaner": "MuMuPlayerCleaner",
-    "nx_device": "MuMuNxDevice",
-    "nx_main": "MuMuNxMain",
-    "nx_updater": "MuMuNxUpdater",
-    "nx_crash_reporter": "MuMuNxCrashReporter",
-    "nx_cleaner": "MuMuNxDeviceCleaner",
-    "remote_backend": "MuMuRemoteBackend",
-    "remote_service": "MuMuRemoteService",
-    "remote_healthd": "MuMuRemoteHealthd",
-    "nx_service": "MuMuNxService",
-    "nx_launcher": "MuMuNxLauncher"
+    "nx_device": "MuMuNxDevice"
   }
 }

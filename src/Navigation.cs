@@ -71,7 +71,7 @@ namespace Andows {
             start.RedirectStandardOutput=true;
             var requests=Process.Start(start);
             requests.OutputDataReceived+=(sender,args)=>{
-                if(!Apk.Valid(args.Data))return;
+                if(!Apk.Valid(args.Data) || FactoryApp(args.Data))return;
                 try{
                     if(screen.HasExited || !OwnScreen(item,screen,true) || !CoreOwned() || ExitPending())return;
                     string key=Entry.KeyFor(Guest.Core,args.Data);
