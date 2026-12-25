@@ -32,3 +32,83 @@ foreach($address in [Net.IPAddress]::Loopback,[Net.IPAddress]::IPv6Loopback){
     }finally{$listener.Stop()}
     $check.Invoke($null,$null)
 }
+
+# Two off-screen native windows use the same process name in different folders.
+$screenDir=New-Item -ItemType Directory -Path "$data\engine\screen"
+Add-Type -OutputType WindowsApplication -OutputAssembly "$screenDir\scrcpy.exe" -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
+using System;
+using System.Windows.Forms;
+class TestWindow:Form {
+    protected override bool ShowWithoutActivation {get{return true;}}
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
+    [STAThread] static void Main(){
+        var form=new TestWindow{Text="Andows test",StartPosition=FormStartPosition.Manual,Left=-9000,Top=-9000};
+        form.Shown+=delegate{ShowWindow(form.Handle,8);};
+        var timer=new Timer{Interval=15000};
+        timer.Tick+=delegate{form.Close();};
+        timer.Start();
+        Application.Run(form);
+    }
+}
+'@
+Copy-Item -LiteralPath "$screenDir\scrcpy.exe" -Destination "$stage\scrcpy.exe"
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WindowTest {
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window,int msg,IntPtr wp,IntPtr lp);
+}
+'@
+$property=$engine.GetProperty('BossKeyEnabled',$flags)
+$keyType=$asm.GetType('Andows.BossKey')
+$active=$keyType.GetProperty('Active',$flags)
+function Assert-TestVisibility([bool]$Expected){
+    for($i=0;$i -lt 50;$i++){
+        if([WindowTest]::IsWindowVisible($own) -eq $Expected){break}
+        Start-Sleep -Milliseconds 20
+    }
+    if([WindowTest]::IsWindowVisible($own) -ne $Expected -or ![WindowTest]::IsWindowVisible($other)){throw "Window visibility expected $Expected for Andows only"}
+}
+$first=$second=$null
+$windows=@()
+try{
+    foreach($exe in "$screenDir\scrcpy.exe","$stage\scrcpy.exe"){
+        $p=Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
+        $windows+=$p
+        for($i=0;$i -lt 100 -and !$p.MainWindowHandle.ToInt64();$i++){Start-Sleep -Milliseconds 30;$p.Refresh()}
+        if(!$p.MainWindowHandle.ToInt64()){throw 'Missing test window'}
+    }
+    $own=$windows[0].MainWindowHandle
+    $other=$windows[1].MainWindowHandle
+    Assert-TestVisibility $true
+    if($property.GetValue($null)){throw 'Unexpected default hotkey'}
+    $property.SetValue($null,$true)
+    $first=[Activator]::CreateInstance($keyType,$true)
+    $second=[Activator]::CreateInstance($keyType,$true)
+    if(!$active.GetValue($null)){throw 'Release Ctrl+Alt+H before running this test'}
+    [void][WindowTest]::SendMessage($first.Handle,0x312,[IntPtr]1,[IntPtr]0)
+    Assert-TestVisibility $false
+    $windows[0].Refresh()
+    if($engine.GetMethod('ScreenHandle',$flags).Invoke($null,@($windows[0].PSObject.BaseObject)) -ne $own){throw 'Hidden screen identity lost'}
+    [void][WindowTest]::SendMessage($first.Handle,0x312,[IntPtr]1,[IntPtr]0)
+    Assert-TestVisibility $true
+    $first.Dispose()
+    $first=$null
+    $keyType.GetMethod('Refresh',[Reflection.BindingFlags]'NonPublic,Instance').Invoke($second,$null)
+    [void][WindowTest]::SendMessage($second.Handle,0x312,[IntPtr]1,[IntPtr]0)
+    Assert-TestVisibility $false
+    $second.Dispose()
+    $second=$null
+    Assert-TestVisibility $true
+    if($active.GetValue($null)){throw 'Hotkey still registered'}
+    'Verified hotkey dispatch, registration handoff, restoration and installation isolation'
+}finally{
+    if($first){$first.Dispose()}
+    if($second){$second.Dispose()}
+    $property.SetValue($null,$false)
+    foreach($p in $windows){
+        if(!$p.HasExited){[void]$p.CloseMainWindow();[void]$p.WaitForExit(1500)}
+        $p.Dispose()
+    }
+}

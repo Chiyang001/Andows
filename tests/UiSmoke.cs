@@ -86,6 +86,7 @@ class UiSmoke {
                 software.IsChecked=true;
                 Render(settings,"software");
                 Require(!devices.IsChecked.Value && toggle.IsVisible && ((CheckBox)settings.FindName("AutoSnap")).IsVisible,"Software tab");
+                Require(((CheckBox)settings.FindName("BossKey")).IsVisible,"Boss key switch");
                 devices.IsChecked=true;
                 configured=true;
                 ((Button)settings.FindName("Close")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

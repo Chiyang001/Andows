@@ -165,7 +165,7 @@ namespace Andows {
                     var item=new Entry(args[1]);
                     using(var p=Process.GetProcessById(pid)){
                         bool primary=args[3]=="primary" || args[3]=="native";
-                        if(!Engine.OwnScreen(item,p,primary) || p.MainWindowHandle==IntPtr.Zero)return;
+                        if(!Engine.OwnScreen(item,p,primary) || Engine.ScreenHandle(p)==IntPtr.Zero)return;
                         // GetProcessById alone does not retain a handle after
                         // scrcpy exits. Keep it until the exit code is consumed.
                         p.EnableRaisingEvents=true;
@@ -235,7 +235,7 @@ namespace Andows {
             return key;
         }
         WindowControls(Entry entry,Process p,bool main,bool systemBar){
-            item=entry;screen=p;host=p.MainWindowHandle;primary=main;native=systemBar;
+            item=entry;screen=p;host=Engine.ScreenHandle(p);primary=main;native=systemBar;
             collapsed=File.Exists(preference);
             shade=Panel("Andows 亮度",new Border{Background=Brushes.Black,CornerRadius=new CornerRadius(0,0,9,9)},true);
             var keys=new UniformGrid{Rows=1,MaxWidth=304,Margin=new Thickness(18,0,18,0)};

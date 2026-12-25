@@ -30,6 +30,21 @@ namespace Andows {
             ((TextBlock)w.FindName("DeviceState")).Text=Engine.Running?"正在运行 · 关闭窗口后保持在线":"已关闭 · 打开应用时自动启动";
             var snap=(CheckBox)w.FindName("AutoSnap");
             snap.IsChecked=Engine.AutoSnap;
+            var hotkey=(CheckBox)w.FindName("BossKey");
+            var keyHint=(TextBlock)w.FindName("BossKeyHint");
+            string normalHint=keyHint.Text;
+            Action refreshKey=delegate{
+                if(bossKey!=null)bossKey.Refresh();
+                keyHint.Text=Engine.BossKeyEnabled && !BossKey.Active?
+                    "快捷键已被占用，请释放后重试，或使用托盘菜单。":normalHint;
+            };
+            hotkey.IsChecked=Engine.BossKeyEnabled;
+            refreshKey();
+            OnSwitch(hotkey,delegate{
+                if(hotkey.IsChecked==Engine.BossKeyEnabled)return;
+                try{Engine.BossKeyEnabled=hotkey.IsChecked==true;refreshKey();}
+                catch(Exception e){hotkey.IsChecked=Engine.BossKeyEnabled;Error(e);}
+            });
             var remember=(CheckBox)w.FindName("RememberSize");
             remember.IsChecked=Engine.RememberSize;
             OnSwitch(remember,delegate{

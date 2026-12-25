@@ -110,6 +110,14 @@
           <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
           <Grid>
             <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
+              <TextBlock Style="{StaticResource Heading}" Text="老板键    Ctrl + Alt + H"/>
+              <TextBlock Name="BossKeyHint" Style="{StaticResource Detail}" Text="隐藏或恢复 Andows 和安卓窗口，应用继续运行。"/>
+            </StackPanel>
+            <CheckBox Name="BossKey" Style="{StaticResource Switch}" AutomationProperties.Name="老板键 Ctrl + Alt + H"/>
+          </Grid>
+          <Border Height="1" Background="#EAF0ED" Margin="0,12"/>
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,48,0">
               <TextBlock Style="{StaticResource Heading}" Text="侧栏自动吸附"/>
               <TextBlock Name="AutoSnapHint" Style="{StaticResource Detail}" Text="长按拖动，松手时吸附到边缘。双击顶部短横条可复位。" TextTrimming="CharacterEllipsis"/>
             </StackPanel>

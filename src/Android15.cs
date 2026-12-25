@@ -287,9 +287,6 @@ namespace Andows {
                 throw new IOException("Android 15 启动超时，请检测虚拟化支持并检查端口占用。");
             }
         }
-        delegate bool WindowCallback(IntPtr window,IntPtr data);
-        [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback,IntPtr data);
-        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window,out int pid);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,StringBuilder value,int size);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,StringBuilder value,int size);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,uint msg,IntPtr w,IntPtr l);

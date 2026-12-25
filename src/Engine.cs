@@ -503,10 +503,13 @@ namespace Andows {
                     if(p.ExitCode==0)throw new Exception("应用窗口已关闭。");
                     return false;
                 }
-                if(p.MainWindowHandle!=IntPtr.Zero){
-                    try{WindowControls.PlaceNewWindow(p,Instances(Screen));}catch(Exception e){Log("窗口位置 "+e.Message);}
-                    Taskbar.Apply(p.MainWindowHandle,item);
-                    Desktop.SetForegroundWindow(p.MainWindowHandle);
+                var handle=ScreenHandle(p);
+                if(handle!=IntPtr.Zero){
+                    if(IsWindowVisible(handle)){
+                        try{WindowControls.PlaceNewWindow(p,Instances(Screen));}catch(Exception e){Log("窗口位置 "+e.Message);}
+                        Desktop.SetForegroundWindow(handle);
+                    }
+                    Taskbar.Apply(handle,item);
                     AttachControls(item,p,false);
                     VerifyLaunch(item,since,p,user);
                     try{item.Link();}catch(Exception ex){Log(ex.Message);}
